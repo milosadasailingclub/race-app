@@ -6,11 +6,12 @@
 - Nikad ključevi, tokeni ni lozinke u fajlovima koji se commituju. ANTHROPIC_API_KEY živi samo kao Cloudflare Secret.
 - Commitovi sa Milošem kao autorom (git config ovog repoa). Push posle svakog odobrenog commita. Nikad force-push, nikad prepisivanje istorije.
 - Repo i claude.ai projekat „The Race App“ drže se usklađeni. Posle promene ponašanja ili verzije predloži dopunu Specifikacije v1 (tabela izmena) i statusa u Security audit dokumentu.
+- ROADMAP.md je pregled šta je urađeno, šta je sledeće i šta ide pred objavu. Ažuriraj ga posle svakog izdanja.
 - Ovaj projekat je odvojen od svih drugih Miloševih projekata: ne čitaj ih i ne mešaj pravila ni fajlove.
 
 ## Arhitektura
 - Statični PWA, vanilla JS (IIFE moduli, window.*), bez build-a i npm-a. GitHub Pages sa `.nojekyll`.
-- Svako izdanje: verzija u version.json, APP_VERSION i zaglavlje u app.js, `?v=` u index.html, VERSION u sw.js, isto ime u commit poruci (`vX.Y.Z: …`). To radi `node tools/release.js patch` (ili `node tools/release.js X.Y.Z`): upiše verziju u sva četiri fajla i pokrene testove. Commit i push ostaju ručni.
+- Svako izdanje: verzija u version.json, APP_VERSION i zaglavlje u app.js, `?v=` u index.html, VERSION u sw.js, isto ime u commit poruci (`vX.Y.Z: …`). To radi `node tools/release.js patch` (ili `node tools/release.js X.Y.Z`): upiše verziju u sva četiri fajla i pokrene testove. Commit, tag i push ostaju ručni: posle commita `git tag vX.Y.Z` i `git push origin main vX.Y.Z`. Tagovi se nikad ne pomeraju ni brišu.
 - sw.js (service worker) kešira celu aplikaciju za rad bez interneta. Novi JS/CSS fajl koji se učitava na startu ili iz lib/ mora ući i u SHELL listu u sw.js. Nova verzija se aktivira tek na klik na baner, nikad sama usred trke.
 - Podaci samo u telefonu (localStorage `ra.*` i IndexedDB). Na server ide samo NoR/SI za AI.
 - server/worker.js je Cloudflare Worker `race-app-ai` (/summarize, /course). Deploy radi Claude iz foldera server/: `npx wrangler@4 deploy` (podešavanja u server/wrangler.toml: KV `LIMITS`, keep_vars; ključ je Cloudflare Secret). Wrangler je prijavljen na Miloševom računaru; ako prijava istekne, `npx wrangler@4 login` i Miloš klikne Allow. Posle deploya: besplatna provera (nepodržan fajl mora dati `code: bad_type`) i `GET /`.
