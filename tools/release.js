@@ -4,7 +4,7 @@
    node tools/release.js 0.10.26    write the version everywhere, then run the tests
    node tools/release.js patch      same, with the next patch number
    It changes only: version.json, the app.js header and APP_VERSION, every ?v= in index.html, VERSION in sw.js.
-   Committing and pushing stay manual (commit message: "vX.Y.Z: ..."). */
+   Committing, tagging and pushing stay manual: commit "vX.Y.Z: ...", then git tag vX.Y.Z and push both. */
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 
@@ -43,5 +43,5 @@ if (require.main === module) {
   catch (e) { console.error(e.message); process.exit(1); }
   const t = spawnSync(process.execPath, ['--test', 'tests/'], { cwd: root, stdio: 'inherit' });
   if (t.status !== 0) { console.error('Tests failed: fix them before committing v' + to + '.'); process.exit(1); }
-  console.log('\nReady. Commit with a message starting "v' + to + ': ", then push. Before release: tests/smoke.md.');
+  console.log('\nReady. Commit with a message starting "v' + to + ': ", then:\n  git tag v' + to + '\n  git push origin main v' + to + '\nUpdate ROADMAP.md. Before release: tests/smoke.md.');
 }
