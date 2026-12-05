@@ -1,7 +1,7 @@
-/* The Race App — v0.10.19 */
+/* The Race App — v0.10.20 */
 (function () {
   'use strict';
-  var APP_VERSION = '0.10.19';
+  var APP_VERSION = '0.10.20';
   // skriveni developer mod: 7 tapova na broj verzije (prikazuje trošak AI obrade samo vlasniku)
   (function () {
     var n = 0, t0 = 0, el = document.getElementById('version'); if (!el) return;
@@ -236,7 +236,39 @@
     renderTimer();
     renderElapsed();
     renderLine();
+    saveTimer();
   }
+
+  /* Timer state survives a reload or Android killing the tab (Fable review): saved on every change,
+     restored on start. A countdown that ran out while the app was closed comes back as a running race. */
+  var T_MAX_AGE = 36 * 3600000;   // long enough for a 24 h distance race
+  var tSaved = '', tReady = false;   // never save before the saved state was read back
+  function saveTimer() {
+    if (!tReady) return;
+    var k =T.state + '|' + T.end + '|' + (T.autoSwitched ? 1 : 0);
+    if (k === tSaved) return;
+    tSaved = k;
+    store.set('timer', T.state === 'idle' ? null : { state: T.state, end: T.end, autoSwitched: T.autoSwitched });
+  }
+  function restoreTimer() {
+    tReady = true;
+    var s = store.get('timer', null);
+    if (!s || (s.state !== 'count' && s.state !== 'race') || typeof s.end !== 'number' || now() - s.end > T_MAX_AGE) { store.set('timer', null); return; }
+    T.end = s.end; T.lastSec = null; T.autoSwitched = !!s.autoSwitched;
+    if (s.state === 'count' && s.end > now()) { T.state = 'count'; }
+    else {
+      var missedGun = s.state === 'count';
+      T.state = 'race'; T.autoSwitched = true;
+      if (missedGun) {
+        L.axis = startAxis(); L.leg = cfg.startLeg || 'up';
+        // let track.js resume an interrupted recording first; startRec does nothing if one is running
+        setTimeout(function () { if (window.Track) window.Track.autoStart(); }, 3000);
+      }
+    }
+    tSaved = '';
+    tick();
+  }
+  setTimeout(restoreTimer, 0);
   setInterval(tick, 100);
 
   var suppressClick = false;

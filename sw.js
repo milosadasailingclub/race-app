@@ -4,7 +4,7 @@
    - version.json: always network (the app's update check); other sites (Open-Meteo, map tiles, AI worker): untouched
    - a new version waits until the user taps the update banner (app.js sends SKIP_WAITING), never mid-race
    Every release changes VERSION here, together with version.json and app.js. */
-var VERSION = '0.10.19';
+var VERSION = '0.10.20';
 var CACHE = 'race-app-' + VERSION;
 var SHELL = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon.svg',
