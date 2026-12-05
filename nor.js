@@ -37,8 +37,10 @@
       s.onerror = function () { rej(new Error('PDF reader failed to load')); }; document.head.appendChild(s);
     });
   }
+  // X1 (CVE-2024-4367): never let PDF.js compile font code with eval
+  function openPdf(buf) { return pdfjsLib.getDocument({ data: buf, isEvalSupported: false }).promise; }
   function pdfText(blob) {
-    return loadPdfJs().then(function () { return blob.arrayBuffer(); }).then(function (buf) { return pdfjsLib.getDocument({ data: buf }).promise; }).then(function (pdf) {
+    return loadPdfJs().then(function () { return blob.arrayBuffer(); }).then(function (buf) { return openPdf(buf); }).then(function (pdf) {
       var pages = [];
       for (var i = 1; i <= pdf.numPages; i++) pages.push(i);
       return pages.reduce(function (p, n) {
@@ -83,7 +85,7 @@
     var pdfs = d.filter(function (x) { return /pdf/i.test(docType(x)); });
     if (!pdfs.length) return Promise.resolve();
     return loadPdfJs().then(function () {
-      return Promise.all(pdfs.map(function (x) { return x.blob.arrayBuffer().then(function (b) { return pdfjsLib.getDocument({ data: b }).promise; }).then(function (p) { return { name: x.name, n: p.numPages }; }).catch(function () { return { name: x.name, n: 0 }; }); }));
+      return Promise.all(pdfs.map(function (x) { return x.blob.arrayBuffer().then(function (b) { return openPdf(b); }).then(function (p) { return { name: x.name, n: p.numPages }; }).catch(function () { return { name: x.name, n: 0 }; }); }));
     }).then(function (L) {
       var big = L.filter(function (x) { return x.n > MAX_PAGES_DOC; })[0], all = L.reduce(function (s, x) { return s + x.n; }, 0);
       if (big) throw new Error('Document is too long: ' + big.name + ' has ' + big.n + ' pages (max ' + MAX_PAGES_DOC + '). Upload only the NoR, SI and amendments.');
@@ -226,7 +228,7 @@
             var nm = String(w.doc || '').toLowerCase(), doc = docs.filter(function (d) { return /pdf/i.test(docType(d)) && d.name.toLowerCase() === nm; })[0] ||
               docs.filter(function (d) { return /pdf/i.test(docType(d)) && nm && (d.name.toLowerCase().indexOf(nm) >= 0 || nm.indexOf(d.name.toLowerCase()) >= 0); })[0] || (docs.filter(function (d) { return /pdf/i.test(docType(d)); }).length === 1 ? docs.filter(function (d) { return /pdf/i.test(docType(d)); })[0] : null);
             if (!doc) return;
-            return doc.blob.arrayBuffer().then(function (buf) { return pdfjsLib.getDocument({ data: buf }).promise; }).then(function (pdf) {
+            return doc.blob.arrayBuffer().then(function (buf) { return openPdf(buf); }).then(function (pdf) {
               var pn = Math.min(Math.max(1, +w.page), pdf.numPages);
               return pdf.getPage(pn).then(function (pg) {
                 var vp = pg.getViewport({ scale: 2 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
@@ -482,7 +484,7 @@
   function loadPage() {
     var id = $('norDiaDoc').value; if (!id) { toast('Add the SI / NoR PDF first.'); return; }
     tx('readonly', function (st) { return st.get(id); }).then(function (d) {
-      return loadPdfJs().then(function () { return d.blob.arrayBuffer(); }).then(function (buf) { return pdfjsLib.getDocument({ data: buf }).promise; });
+      return loadPdfJs().then(function () { return d.blob.arrayBuffer(); }).then(function (buf) { return openPdf(buf); });
     }).then(function (pdf) {
       crop.pages = pdf.numPages; var n = Math.min(Math.max(1, +$('norDiaPage').value || pdf.numPages), pdf.numPages); $('norDiaPage').value = n; $('norDiaPage').max = pdf.numPages;
       return pdf.getPage(n).then(function (pg) {
