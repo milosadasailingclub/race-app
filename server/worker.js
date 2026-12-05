@@ -5,7 +5,7 @@
    -> { summary: { class_used, waypoints: [...], start, finish, warnings } }
    Secrets / variables in Cloudflare (Settings -> Variables and Secrets):
      ANTHROPIC_API_KEY  (Secret)  - your Anthropic API key, never in the app
-     MODEL              (Text, optional) - Claude model id, e.g. from console.anthropic.com
+     MODEL              (Text, optional) - Claude model id; default is DEFAULT_MODEL below (pinned, audit N4)
      MAX_INPUT_TOKENS   (Text, optional) - limit po obradi, podrazumevano 80000 (oko $0.25)
      LIMITS             (KV namespace binding) - brojači za ograničenje poziva (preporučeno; bez njega brojači su samo u memoriji)
      LIMIT_IP_HOUR / LIMIT_IP_DAY / LIMIT_DAY (Text, optional) - podrazumevano 6 / 20 / 150 AI obrada
@@ -17,7 +17,8 @@
    dok ne dođe prijava korisnika i serverska provera kredita.
 */
 const ALLOWED = ['https://milosadasailingclub.github.io', 'http://localhost:8765'];
-const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_BYTES = 10 * 1024 * 1024;   // whole request body (audit N4)
+const DEFAULT_MODEL = 'claude-sonnet-5-5';   // pinned; checked by the free token count before any paid call
 const MAX_TOKENS_DEFAULT = 80000;   // ulaz po jednoj obradi
 // W4: per-document limits (decoded bytes); images: Anthropic API limit is 5 MB per image
 const MAX_PDF = 8 * 1024 * 1024, MAX_IMAGE = 5 * 1024 * 1024, MAX_TEXT = 200000;
@@ -124,11 +125,12 @@ Exact values only, never guess; leave a field empty if not stated. Use amended v
 Answer with ONLY one JSON object in exactly this structure, nothing before or after:
 {{SCHEMA}}`;
 
-// Model: MODEL iz podešavanja, ili automatski najnoviji Sonnet sa liste modela koje tvoj nalog vidi
+// Model: MODEL from settings, else the pinned DEFAULT_MODEL. Only if that id is rejected (retired or renamed)
+// does force=true pick a Sonnet from the account's model list.
 let cachedModel = null;
 async function pickModel(env, force) {
   if (env.MODEL) return env.MODEL;
-  if (cachedModel && !force) return cachedModel;
+  if (!force) return cachedModel || DEFAULT_MODEL;
   try {
     const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' } });
     const j = await r.json();
@@ -167,17 +169,23 @@ function json(obj, status, origin) { return new Response(JSON.stringify(obj), { 
 
 export default {
   async fetch(req, env) {
+    try { return await handle(req, env); }
+    catch (e) { return json({ error: 'Server error. Try again in a minute.', code: 'server' }, 500, req.headers.get('Origin') || ''); }   // never answer without CORS
+  }
+};
+
+async function handle(req, env) {
     const origin = req.headers.get('Origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(origin) });
     const url = new URL(req.url);
-    if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'race-app-ai', key: !!env.ANTHROPIC_API_KEY, limits: env.LIMITS ? 'kv' : 'memory' }, 200, origin);
+    if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'race-app-ai', key: !!env.ANTHROPIC_API_KEY, limits: env.LIMITS ? 'kv' : 'memory', model: env.MODEL || DEFAULT_MODEL }, 200, origin);
     const isCourse = url.pathname === '/course';
     if (req.method !== 'POST' || (url.pathname !== '/summarize' && !isCourse)) return json({ error: 'Not found' }, 404, origin);
     if (!ALLOWED.includes(origin)) return json({ error: 'Origin not allowed' }, 403, origin);
     if (!env.ANTHROPIC_API_KEY) return json({ error: 'Server has no API key yet' }, 500, origin);
-    const len = +(req.headers.get('Content-Length') || 0); if (len > MAX_BYTES) return json({ error: 'Documents too large (max 20 MB). Upload only the NoR, SI and amendments.', code: 'too_long' }, 413, origin);
+    const len = +(req.headers.get('Content-Length') || 0); if (len > MAX_BYTES) return json({ error: 'Documents too large (max 10 MB). Upload only the NoR, SI and amendments.', code: 'too_long' }, 413, origin);
     const raw = await readBody(req, MAX_BYTES).catch(() => '');
-    if (raw === null) return json({ error: 'Documents too large (max 20 MB). Upload only the NoR, SI and amendments.', code: 'too_long' }, 413, origin);
+    if (raw === null) return json({ error: 'Documents too large (max 10 MB). Upload only the NoR, SI and amendments.', code: 'too_long' }, 413, origin);
     let body; try { body = JSON.parse(raw); } catch (e) { return json({ error: 'Bad request' }, 400, origin); }
     if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400, origin);
     const name = String(body.name || 'Regatta').slice(0, 80), docs = Array.isArray(body.docs) ? body.docs : [];
@@ -191,7 +199,8 @@ export default {
       content.push(c);
     }
     // limit poziva: pre brojanja tokena i pre prave obrade (zahtev se broji i ako kasnije ne uspe)
-    const over = await takeQuota(env, req.headers.get('CF-Connecting-IP'));
+    let over; try { over = await takeQuota(env, req.headers.get('CF-Connecting-IP')); }
+    catch (e) { return json({ error: 'AI server is busy. Try again in a minute.', code: 'busy' }, 503, origin); }   // KV error: fail closed, keep CORS
     if (over) return new Response(JSON.stringify({ error: over, code: 'rate_limited' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '3600', ...cors(origin) } });
     const dn = docs.map(d => String((d && d.name) || 'document'));
     if (isCourse) content.push({ type: 'text', text: COURSE_PROMPT.split('{{NAME}}').join(name).split('{{DOCS}}').join(dn.join(' | ')).split('{{CLS}}').join(String(body.cls || 'not given').slice(0, 80)).split('{{SCHEMA}}').join(COURSE_SCHEMA) });
@@ -234,5 +243,4 @@ export default {
     usage.usd = Math.round(((usage.in * PRICE_IN + usage.out * PRICE_OUT) / 1e6) * 1000) / 1000;
     try { return json({ summary: JSON.parse(text.slice(a, b + 1)), usage, model }, 200, origin); }
     catch (e) { return json({ error: 'AI answer could not be read' }, 502, origin); }
-  }
-};
+}
