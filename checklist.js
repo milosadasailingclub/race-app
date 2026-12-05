@@ -9,7 +9,7 @@
 
   var R = function () { return window.RA; };
   var $ = function (id) { return document.getElementById(id); };
-  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(t) { return Core.esc(t); }
   function uid() { return Math.random().toString(36).slice(2, 9); }
 
   function toInternal(def) {

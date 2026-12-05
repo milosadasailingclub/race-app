@@ -4,7 +4,7 @@
   'use strict';
   var COLORS = ['#9b3bff', '#ff2e93', '#ffb020', '#3da5ff', '#7cfc00', '#ff6b6b', '#c8c8c8', '#00b3a4', '#ffd6e8', '#a0ffa0'];
   var SPEEDS = [1, 5, 10, 20, 30], GOLD = '#ffc83d';
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(t) { return Core.esc(t); }
   function mmss(s) { s = Math.round(s); var neg = s < 0; s = Math.abs(s); return (neg ? '−' : '') + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function at(P, t) { var lo = 0, hi = P.length - 1; if (!P.length || t < P[0][0]) return null; while (lo < hi) { var m = (lo + hi + 1) >> 1; if (P[m][0] <= t) lo = m; else hi = m - 1; } return P[lo]; }
   function $(id) { return document.getElementById(id); }

@@ -1,7 +1,7 @@
-/* The Race App — v0.10.22 */
+/* The Race App — v0.10.23 */
 (function () {
   'use strict';
-  var APP_VERSION = '0.10.22';
+  var APP_VERSION = '0.10.23';
   // skriveni developer mod: 7 tapova na broj verzije (prikazuje trošak AI obrade samo vlasniku)
   (function () {
     var n = 0, t0 = 0, el = document.getElementById('version'); if (!el) return;
@@ -18,8 +18,8 @@
 
   /* ---------- storage ---------- */
   var store = {
-    get: function (k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) {} }
+    get: function (k, d) { return Core.store.get(k, d); },
+    set: function (k, v, quiet) { return Core.store.set(k, v, quiet); }
   };
   var cfg = {
     damp: store.get('damp', 2),
@@ -1253,7 +1253,7 @@
     spot: store.get('wxSpot', 'gps'), model: store.get('wxModel', 'best_match'),
     loading: false, last: store.get('wxCache', null)
   };
-  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(t) { return Core.esc(t); }
   function wxRenderSpots() {
     var sel = $('wxSpot'), html = '<option value="gps">📍 My location (GPS)</option>';
     WX.spots.forEach(function (s) { html += '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; });
@@ -1306,7 +1306,7 @@
         var f = res[0], m = res[1];
         if (!f || f.error || !f.hourly) throw new Error((f && f.reason) || 'no data');
         WX.last = { key: WX.spot + '|' + WX.model, loc: loc, model: WX.model, at: new Date().toISOString(), f: f, m: (m && !m.error) ? m : null };
-        store.set('wxCache', WX.last);
+        store.set('wxCache', WX.last, true);
         WX.loading = false; wxRender();
       }).catch(function (e) {
         WX.loading = false;

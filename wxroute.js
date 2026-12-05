@@ -7,7 +7,7 @@
   var GN = 11, STOPS = [[0, [7, 58, 71]], [6, [10, 85, 102]], [10, [0, 224, 198]], [15, [155, 59, 255]], [20, [255, 46, 147]], [28, [255, 31, 210]]];
   function rad(d) { return d * Math.PI / 180; }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function sget(k, d) { return Core.store.get(k, d); }
   function color(kn) {
     if (kn <= STOPS[0][0]) return STOPS[0][1];
     for (var i = 1; i < STOPS.length; i++) if (kn <= STOPS[i][0]) { var a = STOPS[i - 1], b = STOPS[i], t = (kn - a[0]) / (b[0] - a[0]); return [0, 1, 2].map(function (k) { return a[1][k] + (b[1][k] - a[1][k]) * t; }); }

@@ -4,8 +4,8 @@
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function sget(k, d) { return Core.store.get(k, d); }
+  function esc(t) { return Core.esc(t); }
   function avg(a) { a = a.filter(function (v) { return v !== null && v !== undefined && !isNaN(v); }); return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; }
   function rad(d) { return d * Math.PI / 180; }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }

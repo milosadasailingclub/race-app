@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const { load } = require('./browser');
-const P = load('profile.js').Profile;
+const P = load(['core.js', 'profile.js']).Profile;
 
 const POLAR = 'twa/tws 6 10 14\n45 4.0 5.0 5.5\n90 5.0 6.5 7.0\n135 4.5 6.0 7.5\n';
 

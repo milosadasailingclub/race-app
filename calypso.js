@@ -7,8 +7,8 @@
   'use strict';
   var SVC = 0x180D, CHR = 0x2A39, RATE = 0xA001;
   var S = { dev: null, chr: null, state: 'off', aws: null, awa: null, bat: null, temp: null, at: 0, raw: '', n: 0, err: '' }, subs = [];
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) {} }
+  function sget(k, d) { return Core.store.get(k, d); }
+  function sset(k, v) { return Core.store.set(k, v); }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
   function emit() { subs.forEach(function (f) { try { f(S); } catch (e) {} }); }
   function hex(dv) { var a = []; for (var i = 0; i < dv.byteLength; i++) a.push(('0' + dv.getUint8(i).toString(16)).slice(-2)); return a.join(' '); }

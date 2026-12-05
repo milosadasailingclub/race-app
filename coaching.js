@@ -4,9 +4,9 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   function toast(m, a, f, ms) { if (window.RA) window.RA.toast(m, a, f, ms); }
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) { toast('Storage full'); } }
+  function esc(t) { return Core.esc(t); }
+  function sget(k, d) { return Core.store.get(k, d); }
+  function sset(k, v) { return Core.store.set(k, v); }
   function entries() { return sget('raceLog', []); }
   function saveEntries(a) { sset('raceLog', a); }
   function rad(d) { return d * Math.PI / 180; }

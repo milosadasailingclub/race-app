@@ -4,10 +4,10 @@
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) {} }
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function escA(t) { return esc(t).replace(/'/g, '&#39;'); }
+  function sget(k, d) { return Core.store.get(k, d); }
+  function sset(k, v) { return Core.store.set(k, v); }
+  function esc(t) { return Core.esc(t); }
+  function escA(t) { return esc(t); }   // esc() covers the apostrophe since core.js
   function rad(d) { return d * Math.PI / 180; }
   function d3(v) { return ('00' + Math.round(((v % 360) + 360) % 360)).slice(-3); }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }

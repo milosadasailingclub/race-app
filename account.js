@@ -10,9 +10,9 @@
   };
   var COST = { nor: 5, course: 5 };
   function $(id) { return document.getElementById(id); }
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) {} }
-  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function sget(k, d) { return Core.store.get(k, d); }
+  function sset(k, v) { return Core.store.set(k, v); }
+  function esc(t) { return Core.esc(t); }
   function prof() { var p = sget('profile', null) || {}; if (!p.first && !p.last && sget('myName', '')) { var a = String(sget('myName', '')).trim().split(/\s+/); p.first = a.shift() || ''; p.last = a.join(' '); } return p; }
   function plan() { return sget('plan', 'free') === 'pro' ? 'pro' : 'free'; }
   function monthStart() { var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }

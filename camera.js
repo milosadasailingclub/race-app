@@ -8,7 +8,7 @@
   'use strict';
   var SEG = 5000, RING = 7, PRE = 25000, POST = 10000;
   var S = { on: false, stream: null, rec: null, seg: null, ring: [], keep: [], clip: null, seq: 0, parts: 0, err: '', mime: '' }, subs = [];
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+  function sget(k, d) { return Core.store.get(k, d); }
   function emit() { subs.forEach(function (f) { try { f(S); } catch (e) {} }); }
   function mode() { return sget('camMode', 'clips') === 'all' ? 'all' : 'clips'; }
   function facing() { return sget('camFacing', 'user') === 'environment' ? 'environment' : 'user'; }

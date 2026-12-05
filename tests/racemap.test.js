@@ -1,6 +1,6 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const { load } = require('./browser');
-const RM = load('racemap.js').RaceMap;
+const RM = load(['core.js', 'racemap.js']).RaceMap;
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' != ' + b);
 
 test('parseOne: decimal, degrees-minutes, hemisphere', () => {

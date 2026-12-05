@@ -4,7 +4,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var R = function () { return window.RA; };
   function toast(m, a, f, ms) { if (R()) R().toast(m, a, f, ms); }
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(t) { return Core.esc(t); }
   var STYLE = 'https://tiles.openfreemap.org/styles/dark', STYLE2 = 'https://tiles.openfreemap.org/styles/positron';
   var FREE_LIMIT = 3;
 

@@ -4,9 +4,9 @@
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) {} }
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function sget(k, d) { return Core.store.get(k, d); }
+  function sset(k, v) { return Core.store.set(k, v); }
+  function esc(t) { return Core.esc(t); }
 
   // kind: keel / dinghy / multi · spi: sym / asym / none. Polari: null dok ne unesemo proverene podatke.
   var CLASSES = [

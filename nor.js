@@ -3,11 +3,11 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var R = function () { return window.RA; };
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(t) { return Core.esc(t); }
   function uid() { return Math.random().toString(36).slice(2, 9); }
   function toast(m, a, f, ms) { if (R()) R().toast(m, a, f, ms); }
-  function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) { toast('Storage full'); } }
+  function sget(k, d) { return Core.store.get(k, d); }
+  function sset(k, v) { return Core.store.set(k, v); }
 
   /* ---- IndexedDB for PDFs ---- */
   var dbP = null;
