@@ -7,6 +7,7 @@
   function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) {} }
   function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function escA(t) { return esc(t).replace(/'/g, '&#39;'); }
   function rad(d) { return d * Math.PI / 180; }
   function d3(v) { return ('00' + Math.round(((v % 360) + 360) % 360)).slice(-3); }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
@@ -124,6 +125,7 @@
     var R = route(ev), w = R.wps, setup = S.edit || !w.length;
     var old = document.querySelector('body > #rmStage'); if (old) old.remove(); document.body.classList.remove('trk-fs-on');
     var h = '<div class="rm-top"><b>' + esc((ev.summary && ev.summary.event) || ev.name) + '</b><span class="small">' + esc(ev.courses.length > 1 || setup ? R.name || '' : '') + '</span><button class="btn sm" id="rmEdit">' + (S.edit ? 'Done' : 'Edit') + '</button></div>';
+    if (ev.aiDraft) h += draftBox(ev.aiDraft);
     var h0 = h, sh = ''; h = '';
     if (setup) {
     h += '<div class="rm-setup"><div class="row"><span class="small">Event: <b>' + esc((ev.summary && ev.summary.event) || ev.name) + '</b></span><button class="btn sm" id="rmUnlink">Change event</button></div>';
@@ -184,13 +186,34 @@
           return { name: clean((w.id ? w.id + ' ' : '') + (w.name || '')) || 'Point ' + w.seq, lat: ok ? w.lat : null, lon: ok ? w.lon : null, side: ty === 'mark' ? side[String(w.side || '').toLowerCase()] || '' : '', type: ty, note: w.note || '' };
         });
         if (!list.length) throw new Error('No course found in the documents');
-        var cur0 = route(ev); if (!cur0.wps.length && ev.courses.length === 1) ev.courses = [];
-        ev.courses.push({ name: (A.class_used || cls || 'Course') + ' (AI)', wps: list, k: 0, r: 50, rules: A.rules || [], warnings: A.warnings || [], start: A.start || null, finish: A.finish || null, ai: { at: Date.now(), usage: j.usage || null } });
-        ev.ci = ev.courses.length - 1; S.aiBusy = false; saveEv(ev); render();
-        var miss = list.filter(function (p) { return !has(p); }).length;
-        if (window.RA && window.RA.toast) window.RA.toast('Course read: ' + list.length + ' points' + (miss ? ' · ' + miss + ' without coordinates' : '') + '. Check it before the race.', null, null, 6000);
+        // AI course is only a draft until the sailor checks and accepts it (audit N1)
+        var ev1 = events().filter(function (x) { return x.id === ev.id; })[0]; S.aiBusy = false;
+        if (!ev1) { render(); return; }
+        ev1.aiDraft = { name: (A.class_used || cls || 'Course') + ' (AI)', wps: list, k: 0, r: 50, rules: A.rules || [], warnings: A.warnings || [], start: A.start || null, finish: A.finish || null, ai: { at: Date.now(), usage: j.usage || null } };
+        saveEv(ev1); render();
+        if (window.RA && window.RA.toast) window.RA.toast('Course read: check every point, then tap “Use this course”.', null, null, 6000);
       })
       .catch(function (e) { S.aiBusy = false; render(); if (window.RA && window.RA.toast) window.RA.toast('Could not read the course: ' + e.message, null, null, 6000); });
+  }
+  function useDraft(ev) {
+    var d = ev.aiDraft; if (!d) return;
+    var cur0 = route(ev); if (!cur0.wps.length && ev.courses.length === 1) ev.courses = [];
+    ev.courses.push(d); ev.ci = ev.courses.length - 1; delete ev.aiDraft; S.ideal = null; saveEv(ev); render();
+  }
+  function draftBox(d) {
+    var w = d.wps, miss = w.filter(function (p) { return !has(p); }).length;
+    var h = '<div class="rm-sec rm-draft"><div class="rm-head"><h3>CHECK THE AI COURSE · ' + w.length + ' points</h3></div>' +
+      '<p class="small">AI read this from the SI. Compare every point with the SI before you use it: names, order, sides and coordinates.' + (miss ? ' <b>' + miss + ' without coordinates</b>: set them on the map after you accept.' : '') + '</p>';
+    h += w.map(function (p, i) {
+      var sd = p.type === 'start' ? 'START' : p.type === 'finish' ? 'FINISH' : p.side === 'P' ? 'PORT' : p.side === 'S' ? 'STBD' : 'PASS';
+      return '<div class="rm-wp"><span class="rm-n">' + (i + 1) + '</span><span class="rm-nm">' + escA(nmOf(w, i)) +
+        (has(p) ? '<small>' + escA(fmtLL(p.lat, 'N', 'S') + ' ' + fmtLL(p.lon, 'E', 'W')) + '</small>' : '<small class="rm-miss">no coordinates</small>') +
+        (p.note ? '<small>' + escA(p.note) + '</small>' : '') + '</span><b class="rm-side">' + sd + '</b></div>';
+    }).join('');
+    var notes = [].concat(d.warnings || []).filter(Boolean);
+    if (notes.length) h += '<p class="small"><b>Warnings:</b> ' + notes.map(function (x) { return escA(typeof x === 'string' ? x : JSON.stringify(x)); }).join(' · ') + '</p>';
+    h += '<div class="row"><button class="btn primary" id="rmDraftOk">Use this course</button><button class="btn" id="rmDraftX">Discard</button></div></div>';
+    return h;
   }
   /* ---- mapa ---- */
   function fc(ev) {
@@ -482,6 +505,8 @@
       if (t.hasAttribute('data-pick')) { S.ins = null; S.pick = +t.getAttribute('data-pick'); S.keepCam = true; render(); var mp = $('rmMap'); if (mp) mp.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (t.id === 'rmEdit') { S.edit = !S.edit; if (!S.edit) S.ins = null; render(); return; }
       if (t.id === 'rmAI') { readAI(ev); return; }
+      if (t.id === 'rmDraftOk') { useDraft(ev); return; }
+      if (t.id === 'rmDraftX') { if (confirm('Discard the course AI read?')) { delete ev.aiDraft; saveEv(ev); render(); } return; }
       if (t.id === 'rmUnlink') { sset('rmEv', null); S.paste = false; S.edit = false; render(); return; }
       if (t.id === 'rmPasteBtn') { S.paste = !S.paste; render(); var c = myCls(), ti = TEMPLATES.map(function (x) { return x.cls.indexOf(c) >= 0; }).indexOf(true); if (S.paste && ti >= 0 && $('rmTpl')) { $('rmTpl').value = String(ti); $('rmCName').value = TEMPLATES[ti].name; } return; }
       if (t.id === 'rmPasteX') { S.paste = false; render(); return; }
