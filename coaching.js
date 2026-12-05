@@ -362,7 +362,7 @@
       B.forEach(function (b) { var last = -1e15; boats[boatId(rg, b)] = b.P.filter(function (q) { if (q[0] - last < 2000) return false; last = q[0]; return true; }).map(function (q) { return [q[0], +q[1].toFixed(6), +q[2].toFixed(6), q[3] === null ? null : +(+q[3]).toFixed(1)]; }); });
       p = p.then(function () { return window.Track.put({ id: 'f' + rg.id + '_' + r.n, fleet: true, boats: boats, start: r.gun, points: [] }); }).then(function () { done++; });
     });
-    return p.then(function () { return rg.me ? relinkMe(rg.id, rg.me) : null; }).then(function () { return { rg: rg, n: done }; });
+    return p.then(function () { return rg.me ? relinkMe(rg.id, rg.me) : 0; }).then(function (kept) { return { rg: rg, n: done, kept: kept || 0 }; });
   }
   function fleetFiles(groups, rg) {
     return Object.keys(groups).map(function (n) {
@@ -450,32 +450,39 @@
       return best || null;
     });
   }
+  function keptNote(k) { return k ? ' · ' + k + ' race' + (k === 1 ? '' : 's') + (k === 1 ? ' kept as it was' : ' kept as they were') + ' (no fleet track)' : ''; }
   function helmOf(name) { return String(name || '').split(' / ')[0].trim(); }
   // promena "moj brod" za postojeću regatu: Race Log unosi i tragovi se prave iznova iz sačuvanih tragova flote (beleške i setup ostaju)
+  // L2: race by race; the old entry is replaced only once the new track exists, a race without a fleet track keeps its entry.
+  // Resolves to the number of races kept unchanged.
   function relinkMe(rgId, me) {
-    var all = regattas(), rg = all.filter(function (x) { return x.id === rgId; })[0]; if (!rg) return Promise.resolve();
-    var old = entries().filter(function (e) { return e.regatta === rgId; }), keep = {};
-    old.forEach(function (e) { keep[e.raceN] = { notes: e.notes, setup: e.setup, wx: e.wx }; });
+    var all = regattas(), rg = all.filter(function (x) { return x.id === rgId; })[0]; if (!rg) return Promise.resolve(0);
     rg.me = me; saveRegattas(all); if (rg.comp[me]) sset('myName', helmOf(rg.comp[me].name));
-    saveEntries(entries().filter(function (e) { return e.regatta !== rgId; }));
-    var p = Promise.resolve(); if (!window.Track) return p;
-    old.forEach(function (e) { if (e.trackId) p = p.then(function () { return window.Track.del(e.trackId); }).catch(function () {}); });
+    var kept = 0, p = Promise.resolve(); if (!window.Track) return p.then(function () { return 0; });
+    function oldEntry(n) { return entries().filter(function (e) { return e.regatta === rgId && e.raceN === n; })[0] || null; }
+    // remove the old entry; delete its track only if it came from an import (own recorded tracks stay)
+    function dropOld(e) {
+      if (!e) return Promise.resolve();
+      saveEntries(entries().filter(function (x) { return x.id !== e.id; }));
+      if (!e.trackId) return Promise.resolve();
+      return window.Track.get(e.trackId).then(function (t) { if (t && t.imported) return window.Track.del(t.id); }).catch(function () {});
+    }
     rg.races.forEach(function (r) {
-      var row = r.rows.filter(function (y) { return y.id === me; })[0]; if (!row) return;
       p = p.then(function () { return window.Track.get('f' + rgId + '_' + r.n); }).then(function (f) {
-        if (!f || !f.boats || !f.boats[me]) return;
-        var fin = row.finished ? r.gun + row.elapsed * 1000 : r.end;
-        var P = f.boats[me].filter(function (q) { return q[0] >= r.gun - 60000 && q[0] <= fin + 60000; }).map(function (q) { return [q[0], q[1], q[2], q[3], null, null, null]; });
-        if (P.length < 20) return;
+        var old = oldEntry(r.n), row = r.rows.filter(function (y) { return y.id === me; })[0];
+        var fin = row ? (row.finished ? r.gun + row.elapsed * 1000 : r.end) : 0;
+        var P = row && f && f.boats && f.boats[me] ? f.boats[me].filter(function (q) { return q[0] >= r.gun - 60000 && q[0] <= fin + 60000; }).map(function (q) { return [q[0], q[1], q[2], q[3], null, null, null]; }) : [];
+        if (P.length < 20) { if (old) kept++; return; }
         var t = { id: 't' + r.gun + 'r' + me, name: rg.name + ' · Race ' + r.n, start: P[0][0], end: P[P.length - 1][0], points: P, imported: true,
           raceStart: r.gun, raceEnd: fin, axis: r.wind, place: row.offPlace !== undefined ? row.offPlace : row.place, fleet: r.rows.length };
         t.stats = window.Track.stats(P);
-        return window.Track.put(t).then(function () { return addFromTrack(t.id, { silent: true, place: rg.place || null, regatta: rg.id, raceN: r.n }); }).then(function (e) {
-          var k = keep[r.n]; if (!e || !k) return; var es = entries(); es.forEach(function (x) { if (x.id === e.id) { x.notes = k.notes || ''; x.setup = k.setup || x.setup; if (k.wx) x.wx = k.wx; } }); saveEntries(es);
+        return dropOld(old).then(function () { return window.Track.put(t); }).then(function () { return addFromTrack(t.id, { silent: true, place: rg.place || null, regatta: rg.id, raceN: r.n }); }).then(function (e) {
+          if (!e || !old) return; var es = entries();
+          es.forEach(function (x) { if (x.id === e.id) { x.notes = old.notes || ''; x.setup = old.setup || x.setup; if (old.wx) x.wx = old.wx; if (old.title) x.title = old.title; } }); saveEntries(es);
         });
       });
     });
-    return p;
+    return p.then(function () { return kept; });
   }
   function setMe(rgId, me) {
     var all = regattas(), rg = all.filter(function (x) { return x.id === rgId; })[0]; if (!rg) return Promise.resolve();
@@ -749,7 +756,7 @@
     if (b.hasAttribute('data-leg')) { if (window.RaceReplay) window.RaceReplay.go(+b.getAttribute('data-leg')); var mpE = document.getElementById('rrMap'); if (mpE) mpE.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (b.hasAttribute('data-rg')) { cur = 'rg:' + b.getAttribute('data-rg'); render(); toTop(); return; }
     if (b.hasAttribute('data-me')) { var rgP = regPending; setMe(rgP ? rgP.id : null, b.getAttribute('data-me')); return; }
-    if (b.hasAttribute('data-me2')) { var all2 = regattas(), r2 = all2.filter(function (x) { return 'rg:' + x.id === cur; })[0]; if (r2) { toast('Updating your races…'); relinkMe(r2.id, b.getAttribute('data-me2')).then(function () { render(); toast('Your boat: ' + nameOf(r2, b.getAttribute('data-me2'))); }); } return; }
+    if (b.hasAttribute('data-me2')) { var all2 = regattas(), r2 = all2.filter(function (x) { return 'rg:' + x.id === cur; })[0]; if (r2) { toast('Updating your races…'); relinkMe(r2.id, b.getAttribute('data-me2')).then(function (kept) { render(); toast('Your boat: ' + nameOf(r2, b.getAttribute('data-me2')) + keptNote(kept)); }); } return; }
     if (b.id === 'coSetEd') { SED = !SED; reSetup(); return; }
     if (b.hasAttribute('data-fmv')) { var a = b.getAttribute('data-fmv').split(':'), F = fields().map(function (x) { return x.slice(); }), i = +a[0], j = i + (+a[1]); if (j < 0 || j >= F.length) return; var t0 = F[i]; F[i] = F[j]; F[j] = t0; saveFields(F); reSetup(); return; }
     if (b.hasAttribute('data-fdel')) { var F2 = fields().map(function (x) { return x.slice(); }); F2.splice(+b.getAttribute('data-fdel'), 1); saveFields(F2); reSetup(); return; }
@@ -811,7 +818,7 @@
         var G = perBoat(all);
         if (G) {
           var rs = restoreFleet(G);
-          if (rs) return rs.then(function (x) { toast(x.rg.name + ': tracks back for ' + x.n + ' race' + (x.n === 1 ? '' : 's')); render(); });
+          if (rs) return rs.then(function (x) { toast(x.rg.name + ': tracks back for ' + x.n + ' race' + (x.n === 1 ? '' : 's') + keptNote(x.kept)); render(); });
           return importRegatta(fleetFiles(G, null)).catch(function () { throw new Error('No regatta here for these tracks. Import the full race files (with marks) first.'); });
         }
         var fleet = all.some(function (x) { if (/^\s*[{\[]/.test(x.t) || /<gpx/i.test(x.t.slice(0, 500))) return false; var D = window.Regatta.parseFleetCsv(x.t); return D && Object.keys(D).filter(function (k) { return D[k].length > 30; }).length >= 3; });
