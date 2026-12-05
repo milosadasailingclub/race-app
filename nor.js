@@ -74,8 +74,10 @@
   }
 
   /* ---- AI sažetak preko našeg servera ---- */
-  var AI_URL_DEFAULT = 'https://race-app-ai.milos-0e2.workers.dev';
-  function aiUrl() { return (sget('aiUrl', '') || AI_URL_DEFAULT).replace(/\/+$/, ''); }
+  // AI server address lives only in code (audit P2); drop any address saved by older versions.
+  var AI_URL = 'https://race-app-ai.milos-0e2.workers.dev';
+  try { localStorage.removeItem('ra.aiUrl'); } catch (e) {}
+  function aiUrl() { return AI_URL; }
   var busy = false;
   function toB64(blob) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = function () { rej(r.error); }; r.readAsDataURL(blob); }); }
   function docType(d) { var t = (d.blob && d.blob.type) || ''; if (t) return t; return /\.pdf$/i.test(d.name) ? 'application/pdf' : 'image/jpeg'; }
@@ -608,8 +610,6 @@
     addDocs(ev, files).then(function () { return summarize(ev, $('norInfo2')); });
     });
   });
-  $('norAiUrl').value = sget('aiUrl', '') || AI_URL_DEFAULT;
-  $('norAiUrl').addEventListener('change', function (e) { sset('aiUrl', e.target.value.trim()); toast('AI server saved'); });
   $('norAmend').addEventListener('change', function (e) {
     var c = cur(), files = [].slice.call(e.target.files || []); e.target.value = '';
     if (!c || !files.length) return;

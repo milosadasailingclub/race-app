@@ -168,7 +168,7 @@
 
   /* ---- AI: staza moje klase iz NoR / SI dokumenata eventa ---- */
   function toB64(blob) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = function () { rej(r.error); }; r.readAsDataURL(blob); }); }
-  function aiUrl() { return (sget('aiUrl', '') || 'https://race-app-ai.milos-0e2.workers.dev').replace(/\/+$/, ''); }
+  function aiUrl() { return 'https://race-app-ai.milos-0e2.workers.dev'; } // fixed in code (audit P2)
   function readAI(ev) {
     var PR = window.Profile, c = PR && PR.current(), cls = c ? c.name : '';
     if (!cls && !confirm('No boat class in Settings → My boat. Read the first course in the SI?')) return;
