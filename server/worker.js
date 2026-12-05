@@ -9,7 +9,9 @@
      MAX_INPUT_TOKENS   (Text, optional) - limit po obradi, podrazumevano 80000 (oko $0.25)
      LIMITS             (KV namespace binding) - brojači za ograničenje poziva (preporučeno; bez njega brojači su samo u memoriji)
      LIMIT_IP_HOUR / LIMIT_IP_DAY / LIMIT_DAY (Text, optional) - podrazumevano 6 / 20 / 150 AI obrada
-   Zaštita troška: pre obrade server besplatno prebroji tokene (count_tokens) i odbije preveliku obradu.
+   Zaštita troška: pre obrade server besplatno prebroji tokene (count_tokens) i odbije preveliku obradu;
+   ako brojanje ne uspe, zahtev se odbija (W3). Telo se čita sa brojanjem bajtova (W2), a svaki dokument
+   se proverava pre limita i pre Anthropic-a: tip, base64, PDF do 8 MB, slika do 5 MB (W4).
    Ograničenje poziva: po IP adresi (na sat i na dan) i ukupno na dan za ceo server, pre bilo kakvog poziva Anthropic-u.
    Provera Origin-a štiti samo od tuđih sajtova; skripta van browsera je zaobilazi, zato su ovi limiti glavna zaštita
    dok ne dođe prijava korisnika i serverska provera kredita.
@@ -17,6 +19,37 @@
 const ALLOWED = ['https://milosadasailingclub.github.io', 'http://localhost:8765'];
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_TOKENS_DEFAULT = 80000;   // ulaz po jednoj obradi
+// W4: per-document limits (decoded bytes); images: Anthropic API limit is 5 MB per image
+const MAX_PDF = 8 * 1024 * 1024, MAX_IMAGE = 5 * 1024 * 1024, MAX_TEXT = 200000;
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+// W2: read the body counting bytes, stop past max (also when there is no Content-Length header)
+async function readBody(req, max) {
+  if (!req.body) return '';
+  const reader = req.body.getReader(), parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    n += value.byteLength;
+    if (n > max) { try { await reader.cancel(); } catch (e) {} return null; }
+    parts.push(value);
+  }
+  const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.byteLength; }
+  return new TextDecoder().decode(buf);
+}
+function b64Size(s) { return Math.floor(s.length * 3 / 4) - (s.endsWith('==') ? 2 : s.endsWith('=') ? 1 : 0); }
+// W4: one document -> Anthropic content block, or { error }
+function docContent(d) {
+  const t = String(d.type || ''), name = String(d.name || 'document').slice(0, 100);
+  if (t === 'text/plain') return { type: 'text', text: '===== ' + name + ' =====\n' + String(d.data || '').slice(0, MAX_TEXT) };
+  const isPdf = t === 'application/pdf', isImg = /^image\/(jpeg|png|gif|webp)$/.test(t);
+  if (!isPdf && !isImg) return { error: 'Unsupported file: ' + name + ' (use PDF, JPG or PNG)', code: 'bad_type' };
+  const data = d.data;
+  if (typeof data !== 'string' || !data.length || data.length % 4 !== 0 || !B64.test(data)) return { error: 'File could not be read: ' + name + '. Add it again.', code: 'bad_data' };
+  const max = isPdf ? MAX_PDF : MAX_IMAGE;
+  if (b64Size(data) > max) return { error: name + ' is too large (max ' + (max >> 20) + ' MB per ' + (isPdf ? 'PDF' : 'photo') + ').', code: 'too_long' };
+  if (isPdf) return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data }, title: name };
+  return { type: 'image', source: { type: 'base64', media_type: t, data } };
+}
 const PRICE_IN = 3, PRICE_OUT = 15; // $ po milion tokena (procena za Sonnet), samo za prikaz troška
 
 const SCHEMA = `{
@@ -143,22 +176,24 @@ export default {
     if (!ALLOWED.includes(origin)) return json({ error: 'Origin not allowed' }, 403, origin);
     if (!env.ANTHROPIC_API_KEY) return json({ error: 'Server has no API key yet' }, 500, origin);
     const len = +(req.headers.get('Content-Length') || 0); if (len > MAX_BYTES) return json({ error: 'Documents too large (max 20 MB). Upload only the NoR, SI and amendments.', code: 'too_long' }, 413, origin);
-    let body; try { body = await req.json(); } catch (e) { return json({ error: 'Bad request' }, 400, origin); }
+    const raw = await readBody(req, MAX_BYTES).catch(() => '');
+    if (raw === null) return json({ error: 'Documents too large (max 20 MB). Upload only the NoR, SI and amendments.', code: 'too_long' }, 413, origin);
+    let body; try { body = JSON.parse(raw); } catch (e) { return json({ error: 'Bad request' }, 400, origin); }
+    if (!body || typeof body !== 'object') return json({ error: 'Bad request' }, 400, origin);
     const name = String(body.name || 'Regatta').slice(0, 80), docs = Array.isArray(body.docs) ? body.docs : [];
     if (docs.length > 6) return json({ error: 'Too many documents (max 6). Upload only the NoR, SI and amendments.', code: 'too_many' }, 413, origin);
     if (!docs.length) return json({ error: 'No documents' }, 400, origin);
+    // W4: every document is checked before the rate limit and before any Anthropic call
     const content = [];
     for (const d of docs) {
-      const t = String(d.type || '');
-      if (t === 'application/pdf') content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.data }, title: String(d.name || 'document').slice(0, 100) });
-      else if (/^image\/(jpeg|png|gif|webp)$/.test(t)) content.push({ type: 'image', source: { type: 'base64', media_type: t, data: d.data } });
-      else if (t === 'text/plain') content.push({ type: 'text', text: '===== ' + (d.name || 'document') + ' =====\n' + String(d.data).slice(0, 200000) });
+      const c = docContent(d && typeof d === 'object' ? d : {});
+      if (c.error) return json({ error: c.error, code: c.code }, c.code === 'too_long' ? 413 : 400, origin);
+      content.push(c);
     }
-    if (!content.length) return json({ error: 'Unsupported file type (use PDF or a photo)' }, 400, origin);
     // limit poziva: pre brojanja tokena i pre prave obrade (zahtev se broji i ako kasnije ne uspe)
     const over = await takeQuota(env, req.headers.get('CF-Connecting-IP'));
     if (over) return new Response(JSON.stringify({ error: over, code: 'rate_limited' }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '3600', ...cors(origin) } });
-    const dn = docs.map(d => String(d.name || 'document'));
+    const dn = docs.map(d => String((d && d.name) || 'document'));
     if (isCourse) content.push({ type: 'text', text: COURSE_PROMPT.split('{{NAME}}').join(name).split('{{DOCS}}').join(dn.join(' | ')).split('{{CLS}}').join(String(body.cls || 'not given').slice(0, 80)).split('{{SCHEMA}}').join(COURSE_SCHEMA) });
     else content.push({ type: 'text', text: await livePrompt(name, dn) });
     const H = { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
@@ -170,11 +205,21 @@ export default {
     if (!model) return json({ error: 'No AI model available for this key' }, 502, origin);
     // zaštita troška: besplatno brojanje tokena pre prave obrade
     const maxIn = +(env.MAX_INPUT_TOKENS || MAX_TOKENS_DEFAULT);
-    try {
-      const ct = await fetch('https://api.anthropic.com/v1/messages/count_tokens', { method: 'POST', headers: H, body: JSON.stringify({ model, messages: [{ role: 'user', content }] }) });
-      const cj = await ct.json().catch(() => ({}));
-      if (ct.ok && cj.input_tokens > maxIn) return json({ error: 'Operation too complex: the documents are too long for one summary. Upload only the NoR, SI and amendments.', code: 'too_complex', tokens: cj.input_tokens, max: maxIn }, 413, origin);
-    } catch (e) {}
+    // W3: fail closed - without a token count there is no AI call
+    const count = async (m) => {
+      try {
+        const ct = await fetch('https://api.anthropic.com/v1/messages/count_tokens', { method: 'POST', headers: H, body: JSON.stringify({ model: m, messages: [{ role: 'user', content }] }) });
+        const cj = await ct.json().catch(() => ({}));
+        return { ok: ct.ok && typeof cj.input_tokens === 'number', n: cj.input_tokens, msg: (cj.error && cj.error.message) || '' };
+      } catch (e) { return { ok: false, msg: '' }; }
+    };
+    let tc = await count(model);
+    if (!tc.ok && /model/i.test(tc.msg) && !env.MODEL) {
+      model = await pickModel(env, true);   // model povučen ili preimenovan: uzmi ponovo listu i probaj još jednom
+      if (model) tc = await count(model);
+    }
+    if (!tc.ok) return json({ error: 'Cost check unavailable. Try again in a minute.', code: 'cost_check' }, 503, origin);
+    if (tc.n > maxIn) return json({ error: 'Operation too complex: the documents are too long for one summary. Upload only the NoR, SI and amendments.', code: 'too_complex', tokens: tc.n, max: maxIn }, 413, origin);
     let r = await call(model);
     let out = await r.json().catch(() => ({}));
     if (!r.ok && /model/i.test((out.error && out.error.message) || '') && !env.MODEL) {
