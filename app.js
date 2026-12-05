@@ -1,7 +1,7 @@
-/* The Race App — v0.10.18 */
+/* The Race App — v0.10.19 */
 (function () {
   'use strict';
-  var APP_VERSION = '0.10.18';
+  var APP_VERSION = '0.10.19';
   // skriveni developer mod: 7 tapova na broj verzije (prikazuje trošak AI obrade samo vlasniku)
   (function () {
     var n = 0, t0 = 0, el = document.getElementById('version'); if (!el) return;
@@ -1140,6 +1140,46 @@
     } else toast('Select the text manually and copy');
   });
   renderSettings();
+
+  /* ---------- "Delete all my data": wipes everything the app keeps on this phone ----------
+     Stores are cleared through a fresh connection, because the modules keep their own connections open and
+     deleteDatabase alone would wait until the page closes. The service worker cache only holds app files
+     (no personal data) and stays, so the app still opens without internet after the wipe.
+     When accounts arrive, this is the one place that also asks the server to delete the account. */
+  var WIPE_DBS = ['raTracks', 'raNor', 'raVideo'];
+  function clearDb(name) {
+    return new Promise(function (res) {
+      var r;
+      try { r = indexedDB.open(name); } catch (e) { return res(); }
+      r.onerror = function () { res(); };
+      r.onblocked = function () { res(); };
+      r.onsuccess = function () {
+        var d = r.result, names = [].slice.call(d.objectStoreNames);
+        if (!names.length) { d.close(); return res(); }
+        var t = d.transaction(names, 'readwrite');
+        names.forEach(function (n) { t.objectStore(n).clear(); });
+        t.oncomplete = t.onerror = t.onabort = function () { d.close(); res(); };
+      };
+    }).then(function () {
+      try { indexedDB.deleteDatabase(name); } catch (e) {}
+    });
+  }
+  function wipeAll() {
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('ra.') === 0) localStorage.removeItem(k); }); } catch (e) {}
+    try { sessionStorage.clear(); } catch (e) {}
+    return Promise.all(WIPE_DBS.map(clearDb));
+  }
+  window.RA_wipeAll = wipeAll;
+  (function () {
+    var inp = $('wipeConfirm'), btn = $('wipeBtn');
+    if (!inp || !btn) return;
+    inp.addEventListener('input', function () { btn.disabled = inp.value.trim().toUpperCase() !== 'DELETE'; });
+    btn.addEventListener('click', function () {
+      if (inp.value.trim().toUpperCase() !== 'DELETE') return;
+      btn.disabled = true; inp.disabled = true; $('wipeInfo').textContent = 'Deleting…';
+      wipeAll().then(function () { location.replace(location.pathname); });
+    });
+  })();
 
   /* ---------- service worker (audit L1): the app opens without internet ---------- */
   var swReg = null;
