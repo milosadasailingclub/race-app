@@ -28,5 +28,20 @@
       catch (e) { if (!quiet) warn('Phone storage is full: the last change was not saved. Delete old tracks or videos.'); return false; }
     }
   };
-  window.Core = { esc: esc, store: store };
+  // geo: one Earth radius everywhere (metres). Angles in degrees, positions as lat/lon numbers.
+  var R = 6371000, M_PER_DEG = R * Math.PI / 180;   // 111195 m per degree of latitude
+  function rad(d) { return d * Math.PI / 180; }
+  function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
+  function cmean(a) { var s = 0, c = 0; a.forEach(function (h) { s += Math.sin(rad(h)); c += Math.cos(rad(h)); }); return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360; }
+  function distM(la1, lo1, la2, lo2) {
+    var dLa = rad(la2 - la1), dLo = rad(lo2 - lo1);
+    var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(rad(la1)) * Math.cos(rad(la2)) * Math.sin(dLo / 2) * Math.sin(dLo / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
+  }
+  function bearing(la1, lo1, la2, lo2) {
+    var y = Math.sin(rad(lo2 - lo1)) * Math.cos(rad(la2)), x = Math.cos(rad(la1)) * Math.sin(rad(la2)) - Math.sin(rad(la1)) * Math.cos(rad(la2)) * Math.cos(rad(lo2 - lo1));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  var geo = { R: R, M_PER_DEG: M_PER_DEG, NM: 1852, rad: rad, nrm: nrm, cmean: cmean, distM: distM, bearing: bearing };
+  window.Core = { esc: esc, store: store, geo: geo };
 })();

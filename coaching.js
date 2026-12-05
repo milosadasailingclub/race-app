@@ -9,13 +9,13 @@
   function sset(k, v) { return Core.store.set(k, v); }
   function entries() { return sget('raceLog', []); }
   function saveEntries(a) { sset('raceLog', a); }
-  function rad(d) { return d * Math.PI / 180; }
-  function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
-  function cmean(a) { var s = 0, c = 0; a.forEach(function (h) { s += Math.sin(rad(h)); c += Math.cos(rad(h)); }); return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360; }
+  function rad(d) { return Core.geo.rad(d); }
+  function nrm(d) { return Core.geo.nrm(d); }
+  function cmean(a) { return Core.geo.cmean(a); }
   function avg(a) { return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; }
   function med(a) { if (!a.length) return null; var b = a.slice().sort(function (x, y) { return x - y; }); return b[b.length >> 1]; }
-  function distM(a, b) { var R6 = 6371000, dLa = rad(b[1] - a[1]), dLo = rad(b[2] - a[2]); var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R6 * Math.asin(Math.sqrt(x)); }
-  function bearing(a, b) { var y = Math.sin(rad(b[2] - a[2])) * Math.cos(rad(b[1])), x = Math.cos(rad(a[1])) * Math.sin(rad(b[1])) - Math.sin(rad(a[1])) * Math.cos(rad(b[1])) * Math.cos(rad(b[2] - a[2])); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; }
+  function distM(a, b) { return Core.geo.distM(a[1], a[2], b[1], b[2]); }
+  function bearing(a, b) { return Core.geo.bearing(a[1], a[2], b[1], b[2]); }
   function d3(v) { return v === null || v === undefined || isNaN(v) ? '–––' : ('00' + Math.round(v) % 360).slice(-3); }
   function f1(v) { return v === null || v === undefined || isNaN(v) ? '–' : v.toFixed(1); }
   function compass(d) { return d === null || d === undefined ? '' : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((d % 360) + 360) % 360 / 45) % 8]; }

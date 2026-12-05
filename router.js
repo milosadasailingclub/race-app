@@ -4,6 +4,7 @@
    3) izohrone: najbrži put od mesta i trenutka kad je izabrani brod započeo leg do bove, sa gubitkom na letanju */
 (function () {
   'use strict';
+  var M_PER_DEG = 6371000 * Math.PI / 180;   // same Earth radius as Core.geo (this file also runs in Node)
   function rad(d) { return d * Math.PI / 180; }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
   function cmean(a) { var s = 0, c = 0; a.forEach(function (h) { s += Math.sin(rad(h)); c += Math.cos(rad(h)); }); return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360; }
@@ -13,7 +14,7 @@
   function buildModel(race, fleet, info) {
     var AX = race.wind, ids = Object.keys(fleet), o = null;
     ids.forEach(function (id) { if (!o && fleet[id].length) o = [fleet[id][0][1], fleet[id][0][2]]; });
-    var kx = 111320 * Math.cos(rad(o[0])), ky = 110540, xy = function (la, lo) { return [(lo - o[1]) * kx, (la - o[0]) * ky]; };
+    var kx = M_PER_DEG * Math.cos(rad(o[0])), ky = M_PER_DEG, xy = function (la, lo) { return [(lo - o[1]) * kx, (la - o[0]) * ky]; };
     var tA = race.gun - 60000, tB = tA, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     ids.forEach(function (id) { fleet[id].forEach(function (q) { var p = xy(q[1], q[2]); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); tB = Math.max(tB, q[0]); }); });
     x0 -= 200; y0 -= 200; x1 += 200; y1 += 200;
@@ -180,7 +181,7 @@
     if (!top.length || !bot.length) return race.targets ? { top: race.targets.top, offset: null, bottom: race.targets.bottom } : null;
     var w = rad(race.wind), up = function (m) { return Math.sin(w) * m.lon * Math.cos(rad(m.lat)) + Math.cos(w) * m.lat; };
     top.sort(function (a, b) { return up(b) - up(a); });
-    var ww = top[0], off = top.slice(1), d = function (a, b) { return Math.hypot((a.lon - b.lon) * 111320 * Math.cos(rad(a.lat)), (a.lat - b.lat) * 110540); };
+    var ww = top[0], off = top.slice(1), d = function (a, b) { return Math.hypot((a.lon - b.lon) * M_PER_DEG * Math.cos(rad(a.lat)), (a.lat - b.lat) * M_PER_DEG); };
     var gate = bot;
     if (bot.length > 2) { var bp = null; for (var i = 0; i < bot.length; i++) for (var j = i + 1; j < bot.length; j++) { var dd = d(bot[i], bot[j]); if (!bp || dd < bp[0]) bp = [dd, [bot[i], bot[j]]]; } if (bp && bp[0] < 120) gate = bp[1]; }
     var av = function (a, k) { return a.reduce(function (x, m) { return x + m[k]; }, 0) / a.length; };

@@ -88,7 +88,7 @@
     function setT(t) {
       S.t = t; $('rrSl').value = t;
       // video sa telefona (ako postoji za ovaj trenutak) + brzina i kurs moje jedrilice u istom trenutku
-      if (window.CamRec && S.vid) { CamRec.sync(t, S.playing, S.speed); var vb = $('rrVid'), vt = $('rrVtel'); if (vb && vt) { vt.hidden = vb.hidden; if (!vb.hidden && me && fleet[me]) { var a0 = at(fleet[me], t - 2000), a1 = at(fleet[me], t + 2000); if (a0 && a1 && a1[0] > a0[0]) { var dy = (a1[1] - a0[1]) * 111120, dx = (a1[2] - a0[2]) * 111120 * Math.cos(a0[1] * Math.PI / 180), d = Math.hypot(dx, dy); vt.innerHTML = '<span>SOG <b>' + (d / ((a1[0] - a0[0]) / 1000) * 1.943844).toFixed(1) + '</b> kn</span><span>COG <b>' + ('00' + Math.round((Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360)).slice(-3) + '°</b></span>'; } } } }
+      if (window.CamRec && S.vid) { CamRec.sync(t, S.playing, S.speed); var vb = $('rrVid'), vt = $('rrVtel'); if (vb && vt) { vt.hidden = vb.hidden; if (!vb.hidden && me && fleet[me]) { var a0 = at(fleet[me], t - 2000), a1 = at(fleet[me], t + 2000); if (a0 && a1 && a1[0] > a0[0]) { var dy = (a1[1] - a0[1]) * Core.geo.M_PER_DEG, dx = (a1[2] - a0[2]) * Core.geo.M_PER_DEG * Math.cos(a0[1] * Math.PI / 180), d = Math.hypot(dx, dy); vt.innerHTML = '<span>SOG <b>' + (d / ((a1[0] - a0[0]) / 1000) * 1.943844).toFixed(1) + '</b> kn</span><span>COG <b>' + ('00' + Math.round((Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360)).slice(-3) + '°</b></span>'; } } } }
       $('rrTime').textContent = (t < race.gun ? 'start in ' + mmss((race.gun - t) / 1000) : 'race time ' + mmss((t - race.gun) / 1000));
       if (!S.map || !S.ready) return;
       if (S.wOn) drawField(t); else if (S.probeAt) showProbe();

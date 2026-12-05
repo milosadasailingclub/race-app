@@ -4,6 +4,7 @@
   'use strict';
   var M0 = typeof window === "undefined" && typeof require !== "undefined" ? require("./maneuvers.js") : null;
   var M = { analyze: function (P, o) { return ((typeof window !== "undefined" && window.Maneuvers) || M0).analyze(P, o); } };
+  var M_PER_DEG = 6371000 * Math.PI / 180;   // same Earth radius as Core.geo (this file also runs in Node)
   function rad(d) { return d * Math.PI / 180; }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
   function cmean(a) { var s = 0, c = 0; a.forEach(function (h) { s += Math.sin(rad(h)); c += Math.cos(rad(h)); }); return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360; }
@@ -49,7 +50,7 @@
   }
 
   /* ---- geometrija ---- */
-  function mkXY(o) { var kx = 111320 * Math.cos(rad(o[0])), ky = 110540; return function (la, lo) { return [(lo - o[1]) * kx, (la - o[0]) * ky]; }; }
+  function mkXY(o) { var kx = M_PER_DEG * Math.cos(rad(o[0])), ky = M_PER_DEG; return function (la, lo) { return [(lo - o[1]) * kx, (la - o[0]) * ky]; }; }
   function side(a, b, p) { return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]); }
   function segCross(p1, p2, a, b) { return (side(a, b, p1) > 0) !== (side(a, b, p2) > 0) && (side(p1, p2, a) > 0) !== (side(p1, p2, b) > 0); }
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
@@ -273,7 +274,7 @@
     var byT = {}; own.forEach(function (q) { byT[Math.round(q[0] / 1000)] = q; });
     var best = null;
     Object.keys(D).forEach(function (id) {
-      var ds = []; D[id].forEach(function (q) { var o = byT[Math.round(q[0] / 1000)]; if (o) ds.push(Math.hypot((q[2] - o[2]) * 111320 * Math.cos(rad(q[1])), (q[1] - o[1]) * 110540)); });
+      var ds = []; D[id].forEach(function (q) { var o = byT[Math.round(q[0] / 1000)]; if (o) ds.push(Math.hypot((q[2] - o[2]) * M_PER_DEG * Math.cos(rad(q[1])), (q[1] - o[1]) * M_PER_DEG)); });
       if (ds.length >= 60) { var m = med(ds); if (m < 30 && (!best || m < best.d)) best = { id: id, d: m }; }
     });
     return best ? best.id : null;
@@ -284,7 +285,7 @@
      upAng = ugao na orci (npr. 40°), dnAng = ugao na krmi (npr. 152°); upSog / dnSog = brzina na tim delovima */
   function steadyAngles(fleet, legs, wind) {
     var out = {}, ids = Object.keys(fleet || {}); if (!ids.length || !legs) return out;
-    var o = fleet[ids[0]][0], kx = 111320 * Math.cos(o[1] * Math.PI / 180), ky = 110540;
+    var o = fleet[ids[0]][0], kx = M_PER_DEG * Math.cos(o[1] * Math.PI / 180), ky = M_PER_DEG;
     function nr(d) { return ((d % 360) + 540) % 360 - 180; }
     ids.forEach(function (id) {
       var P = fleet[id], U = { a: [], s: [] }, Dn = { a: [], s: [] };

@@ -9,7 +9,7 @@
   var S = { dev: null, chr: null, state: 'off', aws: null, awa: null, bat: null, temp: null, at: 0, raw: '', n: 0, err: '' }, subs = [];
   function sget(k, d) { return Core.store.get(k, d); }
   function sset(k, v) { return Core.store.set(k, v); }
-  function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
+  function nrm(d) { return Core.geo.nrm(d); }
   function emit() { subs.forEach(function (f) { try { f(S); } catch (e) {} }); }
   function hex(dv) { var a = []; for (var i = 0; i < dv.byteLength; i++) a.push(('0' + dv.getUint8(i).toString(16)).slice(-2)); return a.join(' '); }
   function onData(ev) {

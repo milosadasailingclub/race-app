@@ -26,8 +26,8 @@
   function delTrack(id) { return tx('readwrite', function (s) { s.delete(id); }); }
 
   /* ---- geo helpers ---- */
-  function rad(d) { return d * Math.PI / 180; }
-  function dist(a, b) { var R6 = 6371000, dLa = rad(b[1] - a[1]), dLo = rad(b[2] - a[2]); var x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R6 * Math.asin(Math.sqrt(x)); }
+  function rad(d) { return Core.geo.rad(d); }
+  function dist(a, b) { return Core.geo.distM(a[1], a[2], b[1], b[2]); }
   // point: [t(ms), lat, lon, sog(kn), cog(deg), heel(deg), acc(m)]
   function stats(p) {
     var d = 0, mx = 0, s = 0, n = 0;
@@ -116,9 +116,9 @@
     drawTactics(f);
   }
   /* ---- Taktika L1: bove, layline-ovi, povoljna strana ---- */
-  function rad(d) { return d * Math.PI / 180; }
-  function off(o, brg, m) { return [o.lon + m * Math.sin(rad(brg)) / (111195 * Math.cos(rad(o.lat))), o.lat + m * Math.cos(rad(brg)) / 111195]; }
-  function lxy(o, p) { return { x: rad(p.lon - o.lon) * 6371000 * Math.cos(rad(o.lat)), y: rad(p.lat - o.lat) * 6371000 }; }
+  function rad(d) { return Core.geo.rad(d); }
+  function off(o, brg, m) { return [o.lon + m * Math.sin(rad(brg)) / (Core.geo.M_PER_DEG * Math.cos(rad(o.lat))), o.lat + m * Math.cos(rad(brg)) / Core.geo.M_PER_DEG]; }
+  function lxy(o, p) { return { x: rad(p.lon - o.lon) * Core.geo.R * Math.cos(rad(o.lat)), y: rad(p.lat - o.lat) * Core.geo.R }; }
   function brgTo(a, b) { var v = lxy(a, b); return (Math.atan2(v.x, v.y) * 180 / Math.PI + 360) % 360; }
   function rayToLine(o, mk, dirLine, hdg) {
     // udaljenost od broda (o) duž kursa hdg do linije kroz mk u pravcu dirLine

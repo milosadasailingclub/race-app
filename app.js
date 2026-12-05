@@ -1,7 +1,7 @@
-/* The Race App — v0.10.23 */
+/* The Race App — v0.10.24 */
 (function () {
   'use strict';
-  var APP_VERSION = '0.10.23';
+  var APP_VERSION = '0.10.24';
   // skriveni developer mod: 7 tapova na broj verzije (prikazuje trošak AI obrade samo vlasniku)
   (function () {
     var n = 0, t0 = 0, el = document.getElementById('version'); if (!el) return;
@@ -435,17 +435,9 @@
   });
 
   /* ---------- GPS ---------- */
-  function toRad(d) { return d * Math.PI / 180; }
-  function dist(a, b) {
-    var R = 6371000, dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
-    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return 2 * R * Math.asin(Math.sqrt(x));
-  }
-  function bearing(a, b) {
-    var y = Math.sin(toRad(b.lon - a.lon)) * Math.cos(toRad(b.lat));
-    var x = Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(toRad(b.lon - a.lon));
-    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-  }
+  function toRad(d) { return Core.geo.rad(d); }
+  function dist(a, b) { return Core.geo.distM(a.lat, a.lon, b.lat, b.lon); }
+  function bearing(a, b) { return Core.geo.bearing(a.lat, a.lon, b.lat, b.lon); }
   var hs = null, hc = null, lastGeoT = 0;
   // Android (Chrome/fused location) ume da "zamrzne" poziciju kad telefon miruje u odnosu na brod:
   // ista pozicija, brzina 0, i do ~30 s. Tada držimo poslednju brzinu/kurs i procenjujemo poziciju (dead reckoning).
@@ -463,7 +455,7 @@
     if (g && g.kn > 1.2 && tn0 - g.t < FZ_MAX && ((repKn !== null && repKn < 0.05) || (repKn === null && same))) {
       if (!FZ.on) { FZ.on = true; FZ.since = tn0; FZ.count++; }
       var dm = g.kn / 1.943844 * (tn0 - g.t) / 1000;
-      var dr = { lat: g.lat + dm * Math.cos(toRad(g.hdg)) / 111195, lon: g.lon + dm * Math.sin(toRad(g.hdg)) / (111195 * Math.cos(toRad(g.lat))) };
+      var dr = { lat: g.lat + dm * Math.cos(toRad(g.hdg)) / Core.geo.M_PER_DEG, lon: g.lon + dm * Math.sin(toRad(g.hdg)) / (Core.geo.M_PER_DEG * Math.cos(toRad(g.lat))) };
       S.acc = c.accuracy; S.lastFix = { lat: dr.lat, lon: dr.lon, t: fix.t };
       S.fixBuf.push({ lat: dr.lat, lon: dr.lon, acc: c.accuracy, t: fix.t, rt: tn0, dr: true }); if (S.fixBuf.length > 20) S.fixBuf.shift();
       lastGeoT = tn0;
@@ -592,11 +584,8 @@
   };
   // v0.9.11: automatski mod je podrazumevan; stari default 'manual' prebaci jednom na 'smart'
   if (!store.get('liftModeMig', false)) { if (cfg.liftMode === 'manual') { cfg.liftMode = 'smart'; store.set('liftMode', 'smart'); } store.set('liftModeMig', true); }
-  function nrm(d) { d = ((d % 360) + 540) % 360 - 180; return d; }
-  function cmean(arr) {
-    var sx = 0, cx = 0; arr.forEach(function (h) { sx += Math.sin(toRad(h)); cx += Math.cos(toRad(h)); });
-    return (Math.atan2(sx, cx) * 180 / Math.PI + 360) % 360;
-  }
+  function nrm(d) { return Core.geo.nrm(d); }
+  function cmean(arr) { return Core.geo.cmean(arr); }
   function cstd(arr) {
     if (arr.length < 2) return 99; var m = cmean(arr), s = 0;
     arr.forEach(function (h) { var d = nrm(h - m); s += d * d; }); return Math.sqrt(s / arr.length);
@@ -967,7 +956,7 @@
       if (segT >= P[0]) { fromH = P[1]; fromK = P[2]; seg++; segT = 0; }
       var hh = (h + n(1.5) + 360) % 360, kk = kn + n(0.08);
       var dm = kk / 1.943844;
-      pos.lat += dm * Math.cos(toRad(hh)) / 111195; pos.lon += dm * Math.sin(toRad(hh)) / (111195 * Math.cos(toRad(pos.lat)));
+      pos.lat += dm * Math.cos(toRad(hh)) / Core.geo.M_PER_DEG; pos.lon += dm * Math.sin(toRad(hh)) / (Core.geo.M_PER_DEG * Math.cos(toRad(pos.lat)));
       simFix(pos, hh, kk, heel + n(1));
       if (seg >= plan.length) stopSim();
     }, 1000);
@@ -1053,7 +1042,7 @@
   });
 
   function xy(ref, p) {
-    return { x: toRad(p.lon - ref.lon) * 6371000 * Math.cos(toRad(ref.lat)), y: toRad(p.lat - ref.lat) * 6371000 };
+    return { x: toRad(p.lon - ref.lon) * Core.geo.R * Math.cos(toRad(ref.lat)), y: toRad(p.lat - ref.lat) * Core.geo.R };
   }
   function lineCalc(pos) {
     var b = xy(line.pin, line.boat), x = xy(line.pin, pos);

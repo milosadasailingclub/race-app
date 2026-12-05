@@ -7,9 +7,9 @@
   function sget(k, d) { return Core.store.get(k, d); }
   function esc(t) { return Core.esc(t); }
   function avg(a) { a = a.filter(function (v) { return v !== null && v !== undefined && !isNaN(v); }); return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; }
-  function rad(d) { return d * Math.PI / 180; }
-  function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
-  function cmean(a) { var s = 0, c = 0; a.forEach(function (h) { s += Math.sin(rad(h)); c += Math.cos(rad(h)); }); return (Math.atan2(s, c) * 180 / Math.PI + 360) % 360; }
+  function rad(d) { return Core.geo.rad(d); }
+  function nrm(d) { return Core.geo.nrm(d); }
+  function cmean(a) { return Core.geo.cmean(a); }
   function d3(d) { return ('00' + Math.round(((d % 360) + 360) % 360)).slice(-3); }
   function compass(d) { return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((d % 360) + 360) % 360 / 45) % 8]; }
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -213,7 +213,7 @@
         if (!o) { o = cells.length ? { lat: cells[0].lat, lon: cells[0].lon } : null; marks = x.r.marks; }
         if (!o) return;
         cells.forEach(function (c) {
-          var gx = Math.round((c.lon - o.lon) * 111320 * Math.cos(rad(o.lat)) / DS), gy = Math.round((c.lat - o.lat) * 110540 / DS), k = gx + ',' + gy;
+          var gx = Math.round((c.lon - o.lon) * Core.geo.M_PER_DEG * Math.cos(rad(o.lat)) / DS), gy = Math.round((c.lat - o.lat) * Core.geo.M_PER_DEG / DS), k = gx + ',' + gy;
           var g = G[k] || (G[k] = { gx: gx, gy: gy, p: 0, w: 0, s: 0, c: 0, n: 0 });
           g.p += c.p * c.w; g.w += c.w; if (c.rel !== null) { var d = (dir !== null ? dir : x.r.wind) + c.rel; g.s += Math.sin(rad(d)) * c.w; g.c += Math.cos(rad(d)) * c.w; } g.n++;
         });
@@ -238,7 +238,7 @@
     var lo = pv.length ? pv[Math.floor(pv.length * 0.1)] : 0.9, hi = pv.length ? pv[Math.floor(pv.length * 0.9)] : 1.1; if (hi - lo < 0.02) { lo -= 0.01; hi += 0.01; }
     var stretch = function (p) { return 0.8 + 0.4 * Math.max(0, Math.min(1, (p - lo) / (hi - lo))); };
     var cv = document.createElement('canvas'); cv.width = NX; cv.height = NY; var g = cv.getContext('2d'), id = g.createImageData(NX, NY), arrows = [];
-    var kx = 111320 * Math.cos(rad(F.o.lat)), ky = 110540, ll = function (gx, gy) { return [F.o.lon + gx * F.DS / kx, F.o.lat + gy * F.DS / ky]; };
+    var kx = Core.geo.M_PER_DEG * Math.cos(rad(F.o.lat)), ky = Core.geo.M_PER_DEG, ll = function (gx, gy) { return [F.o.lon + gx * F.DS / kx, F.o.lat + gy * F.DS / ky]; };
     F.cells.forEach(function (c) {
       var u = Math.min(1, c.w / (wMax * 0.25)), al = u * u * (3 - 2 * u), col = rampC(stretch(c.p / c.w)), o4 = ((gy1 - c.gy) * NX + (c.gx - gx0)) * 4;
       id.data[o4] = col[0]; id.data[o4 + 1] = col[1]; id.data[o4 + 2] = col[2]; id.data[o4 + 3] = Math.round(al * 255);

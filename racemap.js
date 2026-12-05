@@ -8,11 +8,11 @@
   function sset(k, v) { return Core.store.set(k, v); }
   function esc(t) { return Core.esc(t); }
   function escA(t) { return esc(t); }   // esc() covers the apostrophe since core.js
-  function rad(d) { return d * Math.PI / 180; }
+  function rad(d) { return Core.geo.rad(d); }
   function d3(v) { return ('00' + Math.round(((v % 360) + 360) % 360)).slice(-3); }
-  function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
-  function distNm(a, b) { var R = 3440.065, la1 = rad(a.lat), la2 = rad(b.lat), dla = la2 - la1, dlo = rad(b.lon - a.lon), h = Math.sin(dla / 2) * Math.sin(dla / 2) + Math.cos(la1) * Math.cos(la2) * Math.sin(dlo / 2) * Math.sin(dlo / 2); return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); }
-  function brg(a, b) { var la1 = rad(a.lat), la2 = rad(b.lat), dlo = rad(b.lon - a.lon), y = Math.sin(dlo) * Math.cos(la2), x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dlo); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; }
+  function nrm(d) { return Core.geo.nrm(d); }
+  function distNm(a, b) { return Core.geo.distM(a.lat, a.lon, b.lat, b.lon) / Core.geo.NM; }
+  function brg(a, b) { return Core.geo.bearing(a.lat, a.lon, b.lat, b.lon); }
   function fmtLL(v, pos, neg) { var a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60; return d + '°' + (m < 10 ? '0' : '') + m.toFixed(3) + '′' + (v >= 0 ? pos : neg); }
 
   /* ---- koordinate: 45.123456 · 45 7.407 N · 45°07.407'N · 45°07'24.4"N · N45 07.407 · i par "lat, lon" ---- */

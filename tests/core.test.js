@@ -37,3 +37,31 @@ test('a failed write is reported, a quiet one is not', () => {
   assert.equal(toasts.length, 1);
   assert.match(toasts[0], /storage is full/);
 });
+
+test('geo: distances and bearings match the formulas the modules used before', () => {
+  const g = load('core.js').Core.geo;
+  // old racemap.js distNm (R = 3440.065 nm) and app.js dist (R = 6371000 m): differ from Core by < 3 ppm
+  const oldNm = (la1, lo1, la2, lo2) => { const r = d => d * Math.PI / 180, a = r(la1), b = r(la2), h = Math.sin((b - a) / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin(r(lo2 - lo1) / 2) ** 2; return 2 * 3440.065 * Math.asin(Math.min(1, Math.sqrt(h))); };
+  const nm = g.distM(44.0106, 15.1753, 44.1, 15.2) / g.NM;
+  assert.ok(Math.abs(nm / oldNm(44.0106, 15.1753, 44.1, 15.2) - 1) < 3e-6);
+  assert.ok(Math.abs(g.distM(45, 13, 45 + 1 / 60, 13) - 1853.25) < 0.05);   // one minute of latitude
+  assert.equal(g.distM(44, 20, 44, 20), 0);
+  assert.ok(Math.abs(g.bearing(44, 20, 45, 20) - 0) < 1e-9);
+  assert.ok(Math.abs(g.bearing(44, 20, 44, 21) - 89.65) < 0.01);            // east, slightly north of 90 on a sphere
+  assert.ok(Math.abs(g.M_PER_DEG - 111194.93) < 0.01);
+});
+
+test('geo: angle helpers', () => {
+  const g = load('core.js').Core.geo;
+  assert.equal(g.nrm(190), -170); assert.equal(g.nrm(-190), 170); assert.equal(g.nrm(180), -180);
+  assert.ok(Math.abs(g.cmean([350, 10]) % 360) < 1e-9 || Math.abs(g.cmean([350, 10]) - 360) < 1e-9);
+  assert.ok(Math.abs(g.cmean([80, 100]) - 90) < 1e-9);
+});
+
+test('one Earth radius in the whole app: no other metres-per-degree constants', () => {
+  const fs = require('fs'), path = require('path'), { ROOT } = require('./browser');
+  fs.readdirSync(ROOT).filter(f => /\.js$/.test(f) && f !== 'core.js').forEach(f => {
+    const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.doesNotMatch(s, /\b(111320|110540|111195|111120|3440\.065)\b/, f);
+  });
+});

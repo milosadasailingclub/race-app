@@ -5,8 +5,8 @@
 (function () {
   'use strict';
   var GN = 11, STOPS = [[0, [7, 58, 71]], [6, [10, 85, 102]], [10, [0, 224, 198]], [15, [155, 59, 255]], [20, [255, 46, 147]], [28, [255, 31, 210]]];
-  function rad(d) { return d * Math.PI / 180; }
-  function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
+  function rad(d) { return Core.geo.rad(d); }
+  function nrm(d) { return Core.geo.nrm(d); }
   function sget(k, d) { return Core.store.get(k, d); }
   function color(kn) {
     if (kn <= STOPS[0][0]) return STOPS[0][1];
@@ -143,7 +143,7 @@
   // koliko je tačka (oznaka na steni / ostrvcu) udaljena od mora, u metrima (0 = u moru)
   function dryR(mask, p) {
     if (!mask || mask.wet(p.lat, p.lon)) return 0;
-    var kx = Math.cos(rad(p.lat)) * 111320, ky = 110540;
+    var kx = Math.cos(rad(p.lat)) * Core.geo.M_PER_DEG, ky = Core.geo.M_PER_DEG;
     for (var r = 25; r <= 1500; r += 25) for (var a = 0; a < 360; a += 10) if (mask.wet(p.lat + Math.cos(rad(a)) * r / ky, p.lon + Math.sin(rad(a)) * r / kx)) return r;
     return 1500;
   }
@@ -169,7 +169,7 @@
   }
   // A* po mreži ~120 m kroz more (sa odstojanjem od obale 1 ćelija), pa "zatezanje" puta na uglove koji se vide jedan iz drugog
   function corridor(A, B, mask) {
-    var g = bbox([A, B], true), kx = Math.cos(rad((g.lat0 + g.lat1) / 2)) * 111320, ky = 110540, C = 120;
+    var g = bbox([A, B], true), kx = Math.cos(rad((g.lat0 + g.lat1) / 2)) * Core.geo.M_PER_DEG, ky = Core.geo.M_PER_DEG, C = 120;
     var nx = Math.ceil((g.lon1 - g.lon0) * kx / C), ny = Math.ceil((g.lat1 - g.lat0) * ky / C); if (nx * ny > 600000) { C = Math.sqrt((g.lon1 - g.lon0) * kx * (g.lat1 - g.lat0) * ky / 600000); nx = Math.ceil((g.lon1 - g.lon0) * kx / C); ny = Math.ceil((g.lat1 - g.lat0) * ky / C); }
     var LL = function (i, j) { return { lat: g.lat0 + (j + 0.5) * C / ky, lon: g.lon0 + (i + 0.5) * C / kx }; };
     var cell = function (p) { return [Math.max(0, Math.min(nx - 1, Math.floor((p.lon - g.lon0) * kx / C))), Math.max(0, Math.min(ny - 1, Math.floor((p.lat - g.lat0) * ky / C)))]; };
@@ -201,7 +201,7 @@
     return { c: out, d: dense };
   }
   function leg(A, B, t0, o) {
-    var kx = Math.cos(rad(A.lat)) * 111320, ky = 110540, bx = (B.lon - A.lon) * kx, by = (B.lat - A.lat) * ky, D = Math.hypot(bx, by);
+    var kx = Math.cos(rad(A.lat)) * Core.geo.M_PER_DEG, ky = Core.geo.M_PER_DEG, bx = (B.lon - A.lon) * kx, by = (B.lat - A.lat) * ky, D = Math.hypot(bx, by);
     if (D < 20) return { t: t0, path: [[A.lon, A.lat], [B.lon, B.lat]], times: [t0, t0], tacks: 0 };
     var dt = D > 30000 ? 600 : 300, SEC = 180, maxSteps = Math.ceil(48 * 3600 / dt);
     var toLL = function (x, y) { return { lat: A.lat + y / ky, lon: A.lon + x / kx }; };
