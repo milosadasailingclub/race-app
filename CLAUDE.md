@@ -13,7 +13,8 @@
 - Svako izdanje: verzija u version.json, APP_VERSION i zaglavlje u app.js, `?v=` u index.html, VERSION u sw.js, isto ime u commit poruci (`vX.Y.Z: …`).
 - sw.js (service worker) kešira celu aplikaciju za rad bez interneta. Novi JS/CSS fajl koji se učitava na startu ili iz lib/ mora ući i u SHELL listu u sw.js. Nova verzija se aktivira tek na klik na baner, nikad sama usred trke.
 - Podaci samo u telefonu (localStorage `ra.*` i IndexedDB). Na server ide samo NoR/SI za AI.
-- server/worker.js je Cloudflare Worker (/summarize, /course), deploy ručno u Cloudflare dashboard-u. Prompt za /summarize se čita uživo iz server/prompt.txt na main grani.
+- server/worker.js je Cloudflare Worker `race-app-ai` (/summarize, /course). Deploy radi Claude iz foldera server/: `npx wrangler@4 deploy` (podešavanja u server/wrangler.toml: KV `LIMITS`, keep_vars; ključ je Cloudflare Secret). Wrangler je prijavljen na Miloševom računaru; ako prijava istekne, `npx wrangler@4 login` i Miloš klikne Allow. Posle deploya: besplatna provera (nepodržan fajl mora dati `code: bad_type`) i `GET /`.
+- Prompt za /summarize se čita uživo iz server/prompt.txt na main grani.
 - Lokalni test: http://localhost:8765 (dozvoljen Origin u workeru). GPS i senzori traže HTTPS ili localhost.
 
 ## Ključne odluke (spec i audit)

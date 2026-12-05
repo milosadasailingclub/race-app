@@ -1,0 +1,14 @@
+# The Race App — AI server (Cloudflare Worker). Deploy from this folder: npx wrangler@4 deploy
+# The Anthropic key is a Cloudflare Secret (ANTHROPIC_API_KEY) and never goes in this file.
+name = "race-app-ai"
+main = "worker.js"
+compatibility_date = "2026-10-04"
+workers_dev = true
+preview_urls = false
+# keep text variables set in the dashboard (MODEL, MAX_INPUT_TOKENS, LIMIT_*) on deploy
+keep_vars = true
+
+# call limits (audit W1)
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "916b8bad527741b595bf1070d0e21549"

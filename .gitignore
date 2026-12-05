@@ -1,0 +1,3 @@
+# local tool state (Cloudflare wrangler, Claude Code local settings)
+.wrangler/
+.claude/settings.local.json
