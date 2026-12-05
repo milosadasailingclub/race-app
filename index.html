@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/saira-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=0.10.25">
+<link rel="stylesheet" href="style.css?v=0.10.26">
 </head>
 <body class="theme-night">
 
@@ -396,6 +396,14 @@
       </div>
     </details>
 
+    <details class="card set-sec" data-sec="backup"><summary><b>Backup</b></summary>
+      <div class="set-in">
+      <p>Save your settings, profile, checklists, events, races, tracks and NoR / SI documents to one file, and restore them on this or another phone. Camera videos are not included.</p>
+      <p class="small">Make a backup before changing phones, clearing the browser, or when the app moves to a new address. The file stays with you; it is not sent anywhere.</p>
+      <div class="row"><button id="bkExport" class="btn primary">Save backup file</button><label class="btn">Restore from file<input id="bkImport" type="file" accept=".json,application/json" hidden></label></div>
+      <p class="small" id="bkInfo"></p>
+      </div>
+    </details>
     <details class="card set-sec" data-sec="wipe"><summary><b>Delete all my data</b></summary>
       <div class="set-in">
       <p>Deletes everything the app keeps on this phone: settings, profile and boat, checklists, events, tracks, races and regattas, NoR / SI documents and diagrams, and camera videos. It cannot be undone.</p>
@@ -409,27 +417,28 @@
   </div>
 </section>
 
-<script src="core.js?v=0.10.25"></script>
-<script src="regatta.js?v=0.10.25"></script>
-<script src="router.js?v=0.10.25"></script>
-<script src="camera.js?v=0.10.25"></script>
-<script src="racereplay.js?v=0.10.25"></script>
-<script src="coaching.js?v=0.10.25"></script>
-<script src="brief.js?v=0.10.25"></script>
-<script src="calypso.js?v=0.10.25"></script>
-<script src="racebox.js?v=0.10.25"></script>
-<script src="wxroute.js?v=0.10.25"></script>
-<script src="racemap.js?v=0.10.25"></script>
-<script src="account.js?v=0.10.25"></script>
-<script src="profile.js?v=0.10.25"></script>
-<script src="wxmap.js?v=0.10.25"></script>
-<script src="public-lists.js?v=0.10.25"></script>
-<script src="checklist.js?v=0.10.25"></script>
-<script src="samples/portcup-2026.js?v=0.10.25"></script>
-<script src="courses.js?v=0.10.25"></script>
-<script src="nor.js?v=0.10.25"></script>
-<script src="maneuvers.js?v=0.10.25"></script>
-<script src="track.js?v=0.10.25"></script>
-<script src="app.js?v=0.10.25"></script>
+<script src="core.js?v=0.10.26"></script>
+<script src="regatta.js?v=0.10.26"></script>
+<script src="router.js?v=0.10.26"></script>
+<script src="camera.js?v=0.10.26"></script>
+<script src="racereplay.js?v=0.10.26"></script>
+<script src="coaching.js?v=0.10.26"></script>
+<script src="brief.js?v=0.10.26"></script>
+<script src="calypso.js?v=0.10.26"></script>
+<script src="racebox.js?v=0.10.26"></script>
+<script src="wxroute.js?v=0.10.26"></script>
+<script src="racemap.js?v=0.10.26"></script>
+<script src="account.js?v=0.10.26"></script>
+<script src="profile.js?v=0.10.26"></script>
+<script src="wxmap.js?v=0.10.26"></script>
+<script src="public-lists.js?v=0.10.26"></script>
+<script src="checklist.js?v=0.10.26"></script>
+<script src="samples/portcup-2026.js?v=0.10.26"></script>
+<script src="courses.js?v=0.10.26"></script>
+<script src="nor.js?v=0.10.26"></script>
+<script src="maneuvers.js?v=0.10.26"></script>
+<script src="track.js?v=0.10.26"></script>
+<script src="backup.js?v=0.10.26"></script>
+<script src="app.js?v=0.10.26"></script>
 </body>
 </html>
