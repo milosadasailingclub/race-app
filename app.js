@@ -1,7 +1,7 @@
-/* The Race App — v0.10.16 */
+/* The Race App — v0.10.17 */
 (function () {
   'use strict';
-  var APP_VERSION = '0.10.16';
+  var APP_VERSION = '0.10.17';
   // skriveni developer mod: 7 tapova na broj verzije (prikazuje trošak AI obrade samo vlasniku)
   (function () {
     var n = 0, t0 = 0, el = document.getElementById('version'); if (!el) return;
@@ -1141,13 +1141,33 @@
   });
   renderSettings();
 
+  /* ---------- service worker (audit L1): the app opens without internet ---------- */
+  var swReg = null;
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; }).catch(function () {});
+  }
+  // a new version is activated only when the user taps the banner (never mid-race)
+  function waitWaiting(reg, ms) {
+    return new Promise(function (res) {
+      var t0 = Date.now();
+      (function poll() { if (reg.waiting) return res(reg.waiting); if (Date.now() - t0 > ms) return res(null); setTimeout(poll, 250); })();
+    });
+  }
+  function applyUpdate(v) {
+    var done = false, go = function () { if (done) return; done = true; location.replace(location.pathname + '?v=' + v); };
+    if (!swReg || !navigator.serviceWorker.controller) return go();
+    navigator.serviceWorker.addEventListener('controllerchange', go);
+    setTimeout(go, 20000);
+    swReg.update().catch(function () {}).then(function () { return waitWaiting(swReg, 15000); }).then(function (w) { if (w) w.postMessage('SKIP_WAITING'); else go(); });
+  }
+
   /* ---------- provera nove verzije ---------- */
   function checkVersion() {
     if (location.protocol === 'file:') return;
     fetch('version.json?t=' + now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
       if (j && j.version && j.version !== APP_VERSION) {
         var u = $('update'); u.classList.remove('hidden');
-        u.onclick = function () { location.replace(location.pathname + '?v=' + j.version); };
+        u.onclick = function () { u.onclick = null; u.textContent = 'Updating…'; applyUpdate(j.version); };
       }
     }).catch(function () {});
   }
