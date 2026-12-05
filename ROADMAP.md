@@ -1,7 +1,12 @@
 # The Race App — roadmap
 
-Jedan pregled: šta je urađeno, šta je sledeće i šta ide pred objavu.
-Claude ga ažurira posle svakog izdanja. Detalji su u Specifikaciji v1 (tabela izmena) i u dokumentu „Security audit i flow logic“.
+Jedan pregled: šta je urađeno, šta je sledeće i šta ide pred objavu. Claude ga ažurira posle svakog izdanja.
+
+**Hijerarhija dokumenata**
+- `CLAUDE.md`: kako radimo (pravila rada i izdanja).
+- **Specifikacija v1** (claude.ai): šta je aplikacija i koje su odluke donete. Glavni izvor.
+- **Security audit i flow logic** (claude.ai): status bezbednosnih nalaza.
+- `ROADMAP.md`: samo redosled i dokle smo stigli. Ne donosi nove odluke, upućuje na Specifikaciju i audit. Kad se razlikuju, važi Specifikacija.
 
 Poslednje izdanje: **v0.10.26** (5.12.2026). Svako izdanje ima git tag `vX.Y.Z`.
 
@@ -13,17 +18,24 @@ Poslednje izdanje: **v0.10.26** (5.12.2026). Svako izdanje ima git tag `vX.Y.Z`.
 
 ## Sezona (First 18, Sava)
 
-- [ ] Funkcije za First 18 i Savu: lista se pravi sa Milošem.
+Iz Specifikacije, pogl. 11 (Redosled) i 10a (Race Map):
+- [ ] First 18: profil klase iz dostavljenih fajlova regata, provera North Sails tabele u celom rasponu vetra.
+- [ ] Sava: profil lokacije iz klupskih treninga i regata, uz Calypso testove.
+- [ ] Race Map: preračun rute uživo sa trenutne pozicije tokom trke.
+- [ ] Race Map: mapa i prognoza sačuvane za rad bez signala; noćni prikaz i štednja baterije za 24 h trku.
+- [ ] Test Race Map-a na većoj vodi (The Challenge).
+
+Iz pregleda arhitekture (tehnički temelj):
 - [ ] `ra.log` ograničiti i prebaciti u IndexedDB, da ne napuni memoriju telefona.
 - [ ] Provera nove verzije na 15 min i pri povratku u aplikaciju, umesto svakog minuta (baterija na vodi).
 - [ ] Testovi za `maneuvers.js` i `router.js` sa pravim tragovima; lift/header logiku izdvojiti iz `app.js` i testirati.
 - [ ] Jednokratno preformatiranje predugih redova (poseban commit, bez promene ponašanja).
 - [ ] Trag u delovima i rutiranje u Web Worker-u, za duge regate (The Challenge, 24 h).
-- [ ] Odluka: PWA ili nativni omotač (Capacitor) za snimanje sa ugašenim ekranom.
+- [ ] Otvoreno pitanje, za snimanje sa ugašenim ekranom: Specifikacija (pogl. 9) predviđa Fazu 2 u Expo / React Native; pregled arhitekture predlaže omotač (Capacitor) koji čuva postojeći kod. Odluka nije doneta.
 
 ## Pred javnu objavu
 
-Redosled se dogovara kad dođe vreme. Vlasnik (klub, paušalac ili firma) još nije izabran.
+Obavezni spisak je u Specifikaciji, pogl. 10; ovde je redosled i stanje. Redosled se dogovara kad dođe vreme. Vlasnik (klub, paušalac ili firma) još nije izabran.
 
 - [ ] Vlasnik i kontrolor podataka; nalozi se prenose na njega.
 - [ ] Sopstveni domen (predlog: theraceapp.app) na Cloudflare Pages; selidba korisnika preko backup-a (audit N5).
@@ -31,6 +43,8 @@ Redosled se dogovara kad dođe vreme. Vlasnik (klub, paušalac ili firma) još n
 - [ ] Keš AI odgovora po dokumentu, da cela flota plaća jednu obradu.
 - [ ] Stripe sa proverom potpisa webhook-a.
 - [ ] Komercijalne licence: Open-Meteo (preko proxy-ja sa kešom), podloga mape.
+- [ ] Font Saira: potvrditi OFL licencu (licenca je u folderu fonts).
+- [ ] Merenja sa stanica (Holfuy, METAR i sl.): dogovor ili plaćeni pristup, ako ih koristimo.
 - [ ] Politika privatnosti povezana iz aplikacije (srpska verzija: otvoreno pitanje).
 - [ ] Dozvole ili zamena za tuđi sadržaj: polar, liste klasa, primer NoR-a u `samples/`.
 - [ ] PDF.js 4.x, prompt u kodu workera, opšta poruka umesto greške Anthropic-a (audit X1, W5, W6).
