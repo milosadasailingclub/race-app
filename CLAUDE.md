@@ -16,6 +16,7 @@
 - server/worker.js je Cloudflare Worker `race-app-ai` (/summarize, /course). Deploy radi Claude iz foldera server/: `npx wrangler@4 deploy` (podešavanja u server/wrangler.toml: KV `LIMITS`, keep_vars; ključ je Cloudflare Secret). Wrangler je prijavljen na Miloševom računaru; ako prijava istekne, `npx wrangler@4 login` i Miloš klikne Allow. Posle deploya: besplatna provera (nepodržan fajl mora dati `code: bad_type`) i `GET /`.
 - Prompt za /summarize se čita uživo iz server/prompt.txt na main grani.
 - Lokalni test: http://localhost:8765 (dozvoljen Origin u workeru). GPS i senzori traže HTTPS ili localhost.
+- Testovi: pre svakog commita `node --test tests/` mora proći (Node, bez npm-a). Nova čista funkcija ili ispravljen bag dobija test u tests/. Pre izdanja prođi i tests/smoke.md. Testovi nikad ne zovu AI server (košta).
 
 ## Ključne odluke (spec i audit)
 - Aplikacija radi samo sa telefonom; spoljni uređaji (RaceBox, Calypso, daljinski) su uvek opcioni.
