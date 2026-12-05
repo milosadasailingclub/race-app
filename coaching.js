@@ -4,7 +4,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   function toast(m, a, f, ms) { if (window.RA) window.RA.toast(m, a, f, ms); }
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
   function sset(k, v) { try { localStorage.setItem('ra.' + k, JSON.stringify(v)); } catch (e) { toast('Storage full'); } }
   function entries() { return sget('raceLog', []); }
@@ -70,10 +70,10 @@
       tile('UP ANGLE', row.upAng !== null && row.upAng !== undefined ? Math.round(row.upAng) + '°' : '–') + tile('TACK ANGLE', row.ta !== null && row.ta !== undefined ? Math.round(row.ta) + '°' : '–') +
       tile('TACKS', (row.tacks || 0) + (row.tackLoss !== null && row.tackLoss !== undefined ? ' · ' + Math.round(row.tackLoss) + ' m' : '')) + tile('GYBES', (row.gybes || 0) + (row.gybeLoss !== null && row.gybeLoss !== undefined ? ' · ' + Math.round(row.gybeLoss) + ' m' : '')) +
       tile('MAX kn', f1(row.max)) + tile('TIME', row.elapsed ? fmtT(row.elapsed) : '–') + '</div>';
-    if (E) h += '<p class="co-wx">Weather: ' + wxLine(w) + '</p>' + (w && w.err ? '<button class="btn sm" id="coWxRetry" data-eid="' + E.id + '">Try weather again</button>' : '');
-    if (E && E.place !== undefined) h += '<label class="co-lbl">Place<input data-f="place" data-eid="' + E.id + '" value="' + esc(E.place || '') + '"></label>';
-    h += E ? '<label class="co-lbl">Result<input data-f="result" data-eid="' + E.id + '" placeholder="e.g. 3rd of 12" value="' + esc(E.result || (N > 1 && place ? place + ' of ' + N : '')) + '"></label>' : (N > 1 && place ? '<p class="small">Result: <b>' + place + ' of ' + N + '</b></p>' : '');
-    h += '<div class="row">' + (E && E.trackId ? '<button class="btn sm" id="coOpenTrk" data-eid="' + E.id + '">Track view</button>' : '') + (solo && E ? '<button class="btn sm danger" id="coDel" data-eid="' + E.id + '">Delete session</button>' : '') + '</div></details>';
+    if (E) h += '<p class="co-wx">Weather: ' + wxLine(w) + '</p>' + (w && w.err ? '<button class="btn sm" id="coWxRetry" data-eid="' + esc(E.id) + '">Try weather again</button>' : '');
+    if (E && E.place !== undefined) h += '<label class="co-lbl">Place<input data-f="place" data-eid="' + esc(E.id) + '" value="' + esc(E.place || '') + '"></label>';
+    h += E ? '<label class="co-lbl">Result<input data-f="result" data-eid="' + esc(E.id) + '" placeholder="e.g. 3rd of 12" value="' + esc(E.result || (N > 1 && place ? place + ' of ' + N : '')) + '"></label>' : (N > 1 && place ? '<p class="small">Result: <b>' + place + ' of ' + N + '</b></p>' : '');
+    h += '<div class="row">' + (E && E.trackId ? '<button class="btn sm" id="coOpenTrk" data-eid="' + esc(E.id) + '">Track view</button>' : '') + (solo && E ? '<button class="btn sm danger" id="coDel" data-eid="' + esc(E.id) + '">Delete session</button>' : '') + '</div></details>';
     return h;
   }
   function eidCur() { return cur && cur.indexOf('rs:') === 0 ? cur.slice(3) : cur; }
@@ -255,7 +255,7 @@
   }
 
   /* ---- regate (svi brodovi sa sistema za praćenje) ---- */
-  function regattas() { var a = sget('regattas', []), ch = false; if (window.Regatta) a.forEach(function (rg) { if (rg.knownApplied !== 2 && applyKnown(rg)) ch = true; }); if (ch) sset('regattas', a); return a; }
+  function regattas() { return sget('regattas', []); }
   function saveRegattas(a) { sset('regattas', a); }
   function nameOf(r, id) { var c = (r.comp || {})[id]; return c ? c.name + (c.sail ? ' ' + c.sail : '') : 'Boat ' + id; }
   function readFile(f) {
@@ -267,31 +267,7 @@
     return f.text();
   }
   function seq(a, fn) { return a.reduce(function (p, x) { return p.then(function () { return fn(x); }); }, Promise.resolve()); }
-  // PRIVREMENO: zvanični rezultati Palić 2026 (sa slike rezultata) dok ne rešimo čitanje rezultata sa slike / PDF-a
-  var KNOWN = [{ name: 'Palić 2026', from: Date.UTC(2026, 9, 8), to: Date.UTC(2026, 9, 12), lat: 46.1, lon: 19.76, txt:
-    'Rank,Boat,Class,Nat,SailNo,Club,HelmName,CrewName,R1,R2,R3,R4,R5,R6,R7,R8,R9,Total,Nett\n' +
-    '1,,Seascape 18,SRB,644,JK Ada,Goran Stevanović,Nikola Marijanović,2.0,1.0,(3.0),1.0,1.0,1.0,1.0,(3.0),1.0,14.0,8.0\n' +
-    '2,Barely Legal,Seascape 18,SLO,611,JK Pirat,Jure Jerman,Urban Jerman,3.0,2.0,2.0,3.0,(5.0),(6.0),2.0,1.0,2.0,26.0,15.0\n' +
-    '3,Pocket Rocket,Seascape 18,SLO,304,JK Ljubljana,Ana Žavbi,Anže Skalja,(5.0),4.0,1.0,2.0,4.0,3.0,5.0,(6.0),3.0,33.0,22.0\n' +
-    '4,,Seascape 18,SRB,344,JK Ada,Miloš Dobrosavljević,Goran Jerinkić,1.0,(5.0),4.0,5.0,3.0,4.0,3.0,2.0,(6.0),33.0,22.0\n' +
-    '5,YO,Seascape 18,SRB,401,JK Gemax,Nikola Banjac,Luka Minić,(8.0 DNF),(7.0),5.0,7.0,2.0,2.0,6.0,4.0,5.0,46.0,31.0\n' +
-    '6,Pinocchio,Seascape 18,SLO,642,JK Bohinj / JK Palić,Dušan Djoković,Nenad Zakić,4.0,3.0,6.0,4.0,6.0,(7.0),7.0,(8.0 RET),4.0,49.0,34.0\n' +
-    '7,Prince Team,Seascape 18,SRB,355,JK Ada,Aljoša Ivković,Aleksandar Jovanović,6.0,6.0,(7.0),6.0,(7.0),5.0,4.0,5.0,7.0,53.0,39.0\n' }];
   function fold(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'dj').trim(); }
-  function knownFor(rg, fleetPt) {
-    var g = rg.races[0] && rg.races[0].gun; if (!g) return null;
-    var m = (rg.races[0].marks || [])[0], ll = m ? [m.lat, m.lon] : fleetPt;
-    return KNOWN.filter(function (k) { return g >= k.from && g <= k.to && (!ll || (Math.abs(ll[0] - k.lat) < 0.2 && Math.abs(ll[1] - k.lon) < 0.3)); })[0] || null;
-  }
-  // primeni poznate rezultate; vraća true ako je nešto promenjeno
-  function applyKnown(rg) {
-    var k = knownFor(rg); if (!k || rg.knownApplied === 2 || rg.compOfficial) return false;
-    var res = window.Regatta.parseResults(k.txt); if (!res) return false;
-    rg.comp = {}; applyResults(rg, res);
-    rg.races.forEach(function (r) { r.rows.forEach(function (row) { if (rg.comp[row.id]) { row.name = rg.comp[row.id].name; row.sail = rg.comp[row.id].sail; } }); });
-    if (/^Regatta \d/.test(rg.name)) rg.name = k.name;
-    rg.knownApplied = 2; return true;
-  }
   /* ---- ZIP: raspakuj u "fajlove" (samo tekst) ---- */
   function unzip(f) {
     return f.arrayBuffer().then(function (buf) {
@@ -392,7 +368,7 @@
       var ev = info.event || {}, rg = { id: 'rg' + out[0].a.gun, name: ev.name || ('Regatta ' + new Date(out[0].a.gun).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })),
         place: ev.location || (function () { var D = out[0].D, k = Object.keys(D)[0], q = D[k][0]; return placeFor(q[1], q[2]); })(), cls: sget('boatClass', '') || null, comp: info.competitors, compOfficial: Object.keys(info.competitors || {}).length > 0, me: null, created: Date.now(),
         angDone: true, races: out.map(function (x, i) { return { n: i + 1, gun: x.a.gun, end: x.a.end, wind: x.a.wind, laps: x.a.laps, rows: x.a.rows, legs: x.a.legs, marks: x.a.marks, targets: x.a.targets, boatInfo: x.a.boatInfo }; }) };
-      if (res) applyResults(rg, res); else applyKnown(rg);
+      rg.comp = rg.comp || {}; if (res) applyResults(rg, res);
       rg.races.forEach(function (r) { r.rows.forEach(function (row) { if (rg.comp[row.id]) { row.name = rg.comp[row.id].name; row.sail = rg.comp[row.id].sail; } }); });
       saveRegattas(regattas().filter(function (x) { return x.id !== rg.id; }).concat([rg]));
       regPending = { id: rg.id, out: out };
@@ -402,7 +378,7 @@
         if (me) return setMe(rg.id, me);
         // izbor broda
         var ids = {}; rg.races.forEach(function (r) { r.rows.forEach(function (x) { ids[x.id] = 1; }); });
-        $('coRegPick').innerHTML = '<p class="small">' + rg.races.length + ' races found. Which boat is yours?' + (Object.keys(rg.comp).length ? '' : ' Boats have no names yet: add the official results (with the race files, or later on the regatta page) and they get named.') + '</p>' + Object.keys(ids).map(function (id) { return '<button class="cl-card" data-me="' + id + '"><span class="cl-name">' + esc(nameOf(rg, id)) + '</span></button>'; }).join('');
+        $('coRegPick').innerHTML = '<p class="small">' + rg.races.length + ' races found. Which boat is yours?' + (Object.keys(rg.comp).length ? '' : ' Boats have no names yet: add the official results (with the race files, or later on the regatta page) and they get named.') + '</p>' + Object.keys(ids).map(function (id) { return '<button class="cl-card" data-me="' + esc(id) + '"><span class="cl-name">' + esc(nameOf(rg, id)) + '</span></button>'; }).join('');
         toast('Pick your boat');
       });
     });
@@ -646,7 +622,7 @@
       var mine = r.rows.filter(function (x) { return x.id === me; })[0];
       var myE = entries().filter(function (e) { return e.regatta === rg.id && e.raceN === r.n; })[0];
       h += '<details class="co-sec co-race"><summary>RACE ' + r.n + ' · ' + timeTxt(r.gun) + ' · wind ' + d3(r.wind) + '° · ' + r.laps + ' laps' + (mine ? ' · you ' + ((mine.offPlace !== undefined ? mine.offPlace : mine.place) || 'not finished') : '') + '</summary>' +
-        theoryLine(rg, r) + raceTable(rg, r) + '<div class="row">' + (r.legs ? '<button class="btn" data-rr="' + rg.id + ':' + r.n + '">▶ Replay &amp; fastest lanes</button>' : '') + (myE ? '<button class="btn" data-le="' + myE.id + '">My entry</button>' : '') + '</div></details>';
+        theoryLine(rg, r) + raceTable(rg, r) + '<div class="row">' + (r.legs ? '<button class="btn" data-rr="' + esc(rg.id) + ':' + r.n + '">▶ Replay &amp; fastest lanes</button>' : '') + (myE ? '<button class="btn" data-le="' + esc(myE.id) + '">My entry</button>' : '') + '</div></details>';
     });
     (function () {
       var F = fields(), rows = rg.races.map(function (r) { var H = raceHost(rg.id, r.n); return { r: r, v: (H && H.vals) || {} }; }), used = F.filter(function (f) { return rows.some(function (x) { return x.v[f[0]]; }); });
@@ -693,9 +669,9 @@
     var h = '<div class="info-card' + (INFO ? '' : ' hidden') + '" id="coInfoBox"><p>Every sail and regatta: your numbers, weather, setup and notes. Regattas get a fleet replay, the AI ideal line and a wind map.</p><p><b>Import files</b>: your GPX / CSV, or all race files of a regatta together with the results.</p></div>' +
       (items.length || q ? '<input type="search" id="coFilter" class="co-filter" placeholder="Search place, notes… (e.g. Palić)" value="' + esc(q) + '">' : '');
     h += items.length ? items.map(function (it) {
-      if (it.r) { var r = it.r; return '<button class="cl-card co-card co-rgcard" data-rg="' + r.id + '"><span class="cl-name">' + esc(r.name) + '</span><span class="cl-meta">' + r.races.length + ' races</span><span class="co-sub">' + esc(r.place || '') + ' · ' + dateTxt(r.races[0].gun) + ' · fleet of ' + r.races[0].rows.length + (r.me ? ' · you: ' + esc(nameOf(r, r.me).split(' / ')[0]) : '') + '</span></button>'; }
+      if (it.r) { var r = it.r; return '<button class="cl-card co-card co-rgcard" data-rg="' + esc(r.id) + '"><span class="cl-name">' + esc(r.name) + '</span><span class="cl-meta">' + r.races.length + ' races</span><span class="co-sub">' + esc(r.place || '') + ' · ' + dateTxt(r.races[0].gun) + ' · fleet of ' + r.races[0].rows.length + (r.me ? ' · you: ' + esc(nameOf(r, r.me).split(' / ')[0]) : '') + '</span></button>'; }
       var e = it.e;
-      return '<button class="cl-card co-card" data-rs="' + e.id + '"><span class="cl-name">' + esc(e.title) + '</span><span class="cl-meta">' + (e.m.start ? dateTxt(e.m.start) : '') + '</span>' +
+      return '<button class="cl-card co-card" data-rs="' + esc(e.id) + '"><span class="cl-name">' + esc(e.title) + '</span><span class="cl-meta">' + (e.m.start ? dateTxt(e.m.start) : '') + '</span>' +
         '<span class="co-sub">' + esc(e.place) + ' · ' + (e.wx && !e.wx.err ? (Math.round(e.wx.min) === Math.round(e.wx.max) ? Math.round(e.wx.min) : Math.round(e.wx.min) + '–' + Math.round(e.wx.max)) + ' kn ' + compass(e.wx.dir) : (e.m.windDir !== null ? 'wind ~' + d3(e.m.windDir) + '°' : '')) + ' · ' + f1(e.m.dist) + ' NM</span></button>';
     }).join('') : '<p class="small">' + (q ? 'Nothing matches.' : 'Nothing here yet. Add a saved track or import files below.') + '</p>';
     h += '<div class="co-add"><button class="btn" id="coAddTrack">+ Saved track</button><label class="btn co-imp">Import files<input type="file" id="coImport" multiple accept=".gpx,.csv,.gz,.zip,.txt,.tsv,.json,.html,.htm,text/csv,application/gpx+xml,application/zip" hidden></label></div><div id="coPick"></div><div id="coRegPick"></div>';
@@ -706,7 +682,7 @@
     var rg = regattas().filter(function (x) { return x.id === e.regatta; })[0]; if (!rg) return '';
     var n = e.raceN || +((/ Race (\d+)$/.exec(e.title || '') || [])[1]), r = rg.races[n - 1]; if (!r) return '';
     return '<div class="co-sec"><h3>FLEET · RACE ' + r.n + '</h3><p class="small">Wind ' + d3(r.wind) + '° · ' + r.laps + ' laps · ' + r.rows.length + ' boats. Up / Dn = speed / VMG kn.</p>' + raceTable(rg, r) +
-      '<div class="row">' + (r.legs ? '<button class="btn" data-rr="' + rg.id + ':' + r.n + '">▶ Fleet replay &amp; fastest lanes</button>' : '') + '<button class="btn" data-rg="' + rg.id + '">Regatta overview</button></div></div>';
+      '<div class="row">' + (r.legs ? '<button class="btn" data-rr="' + esc(rg.id) + ':' + r.n + '">▶ Fleet replay &amp; fastest lanes</button>' : '') + '<button class="btn" data-rg="' + esc(rg.id) + '">Regatta overview</button></div></div>';
   }
   function renderEntry() {
     var e = entries().filter(function (x) { return x.id === cur; })[0]; if (!e) { cur = null; renderList(); return; }
@@ -730,7 +706,7 @@
       tile('TACK ANGLE', m.ta !== null ? Math.round(m.ta) + '°' : '–') + tile('HEEL UP', m.heelUp !== null ? Math.round(m.heelUp) + '°' : '–') +
       tile('TACKS', m.nTack + (m.tackLoss !== null ? ' · ' + (m.tackLoss > 0 ? '−' : '+') + Math.abs(Math.round(m.tackLoss)) + ' m' : '')) +
       tile('GYBES', m.nGybe + (m.gybeLoss !== null ? ' · ' + (m.gybeLoss > 0 ? '−' : '+') + Math.abs(Math.round(m.gybeLoss)) + ' m' : '')) + '</div>' +
-      '<div class="row">' + (e.regatta || solo ? '' : '<button class="btn primary" data-rs="' + e.id + '">▶ Replay &amp; AI line</button>') + '<button class="btn" id="coOpenTrk">Track view</button><button class="btn" id="coFlip">Wind from the other side?</button></div></div>' +
+      '<div class="row">' + (e.regatta || solo ? '' : '<button class="btn primary" data-rs="' + esc(e.id) + '">▶ Replay &amp; AI line</button>') + '<button class="btn" id="coOpenTrk">Track view</button><button class="btn" id="coFlip">Wind from the other side?</button></div></div>' +
       (solo ? '' : fleetHtml(e) + setupHtml(e.setup, undefined)) +
       '<div class="co-sec"><h3>RESULT</h3><input class="co-full" data-f="result" placeholder="e.g. 3rd of 12, race 2: 1st" value="' + esc(e.result) + '"></div>' +
       (solo ? '' : '<div class="co-sec"><h3>NOTES</h3><textarea data-f="notes" rows="7" placeholder="What worked, what did not, which side paid, crew notes…">' + esc(e.notes) + '</textarea></div>') +
@@ -790,7 +766,7 @@
       window.Track.all().then(function (a) {
         var free = a.filter(function (t) { return used.indexOf(t.id) < 0 && t.points && t.points.length >= 20; });
         setTimeout(function () { var pk = $('coPick'); if (pk) pk.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 50);
-        $('coPick').innerHTML = free.length ? '<p class="small">Pick a track:</p>' + free.map(function (t) { return '<button class="cl-card" data-pick="' + t.id + '"><span class="cl-name">' + esc(t.name) + '</span><span class="cl-meta">' + ((t.stats && t.stats.dist) || 0).toFixed(2) + ' NM</span></button>'; }).join('') : '<p class="small">All saved tracks are already in Debrief.</p>';
+        $('coPick').innerHTML = free.length ? '<p class="small">Pick a track:</p>' + free.map(function (t) { return '<button class="cl-card" data-pick="' + esc(t.id) + '"><span class="cl-name">' + esc(t.name) + '</span><span class="cl-meta">' + ((t.stats && t.stats.dist) || 0).toFixed(2) + ' NM</span></button>'; }).join('') : '<p class="small">All saved tracks are already in Debrief.</p>';
       });
       return;
     }

@@ -1,7 +1,7 @@
-/* The Race App — v0.10.21 */
+/* The Race App — v0.10.22 */
 (function () {
   'use strict';
-  var APP_VERSION = '0.10.21';
+  var APP_VERSION = '0.10.22';
   // skriveni developer mod: 7 tapova na broj verzije (prikazuje trošak AI obrade samo vlasniku)
   (function () {
     var n = 0, t0 = 0, el = document.getElementById('version'); if (!el) return;

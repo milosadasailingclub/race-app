@@ -5,7 +5,7 @@
   'use strict';
   function $(id) { return document.getElementById(id); }
   function sget(k, d) { try { var v = localStorage.getItem('ra.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
-  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(t) { return String(t === undefined || t === null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function avg(a) { a = a.filter(function (v) { return v !== null && v !== undefined && !isNaN(v); }); return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : null; }
   function rad(d) { return d * Math.PI / 180; }
   function nrm(d) { return ((d % 360) + 540) % 360 - 180; }
@@ -276,7 +276,7 @@
       busy = false;
       var P = perf(ctx), I = perfItems(P), h = '<div class="nor-title"><b>BRIEF</b><span>' + (ctx.mode === 'event' ? esc(ctx.ev.name) + ' · day ' + ctx.day : 'Training' + (ctx.loc ? ' · ' + esc(ctx.loc.name) : '')) + '</span></div>';
       var MC = window.Profile && window.Profile.current();
-      if (P.races) h += '<p class="small">' + (MC ? esc(MC.name) + ' · ' : '') + 'Based on ' + P.races + ' race' + (P.races > 1 ? 's' : '') + ' from ' + P.regattas + ' regatta' + (P.regattas > 1 ? 's' : '') + ' (' + P.src + ')' + (P.own.n ? ' and ' + P.own.n + ' training' + (P.own.n > 1 ? 's' : '') : '') + '.</p>';
+      if (P.races) h += '<p class="small">' + (MC ? esc(MC.name) + ' · ' : '') + 'Based on ' + P.races + ' race' + (P.races > 1 ? 's' : '') + ' from ' + P.regattas + ' regatta' + (P.regattas > 1 ? 's' : '') + ' (' + esc(P.src) + ')' + (P.own.n ? ' and ' + P.own.n + ' training' + (P.own.n > 1 ? 's' : '') : '') + '.</p>';
       else if (P.own.n) h += '<p class="small">Based on ' + P.own.n + ' training' + (P.own.n > 1 ? 's' : '') + ' (last 12 months). Import regatta files in Debrief to compare with the fleet.</p>';
       else h += '<p class="small">No races or trainings yet. Record with Tracking or import files in Debrief, and the Brief fills in.</p>';
       if (I.F.length) h += '<div class="br-sec"><h3>WATCH TODAY</h3>' + I.F.map(function (x) { return card('focus', x.h, x.t); }).join('') + '</div>';
