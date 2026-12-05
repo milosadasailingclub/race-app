@@ -14,16 +14,11 @@
   function facing() { return sget('camFacing', 'user') === 'environment' ? 'environment' : 'user'; }
 
   /* ---- IndexedDB: delovi snimka ---- */
-  var dbp = null;
-  function db() {
-    if (dbp) return dbp;
-    dbp = new Promise(function (res, rej) { var r = indexedDB.open('raVideo', 1); r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains('parts')) { var s = d.createObjectStore('parts', { keyPath: 'id' }); s.createIndex('t0', 't0'); } }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; });
-    return dbp;
-  }
-  function put(p) { return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction('parts', 'readwrite'); tx.objectStore('parts').put(p); tx.oncomplete = function () { res(); }; tx.onerror = function () { res(); }; }); }); }
-  function all() { return db().then(function (d) { return new Promise(function (res) { var g = d.transaction('parts', 'readonly').objectStore('parts').getAll(); g.onsuccess = function () { res(g.result || []); }; g.onerror = function () { res([]); }; }); }).catch(function () { return []; }); }
+  var VDB = Core.db('raVideo');
+  function put(p) { return VDB.put(p).catch(function () {}); }
+  function all() { return VDB.all().catch(function () { return []; }); }
   function inRange(a, b) { return all().then(function (P) { return P.filter(function (p) { return p.t1 >= a && p.t0 <= b; }).sort(function (x, y) { return x.t0 - y.t0; }); }); }
-  function clearAll() { return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction('parts', 'readwrite'); tx.objectStore('parts').clear(); tx.oncomplete = function () { res(); }; }); }); }
+  function clearAll() { return VDB.clear(); }
 
   /* ---- snimanje ---- */
   function pickMime() { var c = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']; for (var i = 0; i < c.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i]; return ''; }

@@ -106,11 +106,7 @@
   }
   var S = { map: null, ready: false, edit: false, timer: null, boat: null, near: false, minD: null, close: null, paste: false, rep: null, pick: null, ins: null, drag: null, wxOn: sget('rmWx', false), wxD: null, wxT: null, wxBusy: false, layer: null, ideal: null, idealOn: false, idealBusy: false, rd: '' };
 
-  function docsOf(ev) {
-    return new Promise(function (res) {
-      try { var rq = indexedDB.open('raNor', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('docs', { keyPath: 'id' }); }; rq.onsuccess = function () { try { var db = rq.result, tx = db.transaction('docs', 'readonly'), st = tx.objectStore('docs'), g = st.getAll(); g.onsuccess = function () { res((g.result || []).filter(function (d) { return d.eventId === ev.id && d.kind !== 'diagram'; })); }; g.onerror = function () { res([]); }; } catch (e) { res([]); } }; rq.onerror = function () { res([]); }; } catch (e) { res([]); }
-    });
-  }
+  function docsOf(ev) { return Core.db('raNor').all().then(function (a) { return a.filter(function (d) { return d.eventId === ev.id && d.kind !== 'diagram'; }); }).catch(function () { return []; }); }
 
   function render() {
     var box = $('rmBody'); if (!box) return;
@@ -178,7 +174,7 @@
     docsOf(ev).then(function (d) {
       if (!d.length) throw new Error('Add the NoR / SI on the NOR / SI page first');
       return Promise.all(d.slice(0, 6).map(function (x) { var t = (x.blob && x.blob.type) || (/\.pdf$/i.test(x.name) ? 'application/pdf' : 'image/jpeg'); return toB64(x.blob).then(function (b) { return { name: x.name, type: t, data: b }; }); }));
-    }).then(function (docs) { return fetch(aiUrl() + '/course', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: ev.name, cls: cls, docs: docs }) }); })
+    }).then(function (docs) { return Core.fetchT(aiUrl() + '/course', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: ev.name, cls: cls, docs: docs }) }, 150000); })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.summary) throw new Error(j.error || ('Server error ' + r.status)); return j; }); })
       .then(function (j) {
         var A = j.summary, side = { port: 'P', starboard: 'S' }, list = (A.waypoints || []).slice().sort(function (a, b) { return (a.seq || 0) - (b.seq || 0); }).map(function (w) {

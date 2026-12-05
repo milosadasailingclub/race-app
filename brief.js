@@ -126,7 +126,7 @@
     var key = loc.lat.toFixed(2) + ',' + loc.lon.toFixed(2) + ',' + ymd(new Date());
     if (FC[key] && Date.now() - FC[key].at < 30 * 60000) return Promise.resolve(FC[key]);
     var base = 'latitude=' + loc.lat.toFixed(4) + '&longitude=' + loc.lon.toFixed(4) + '&timezone=auto&forecast_days=2';
-    var getJ = function (u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }); };
+    var getJ = function (u) { return Core.fetchJson(u, { cache: 'no-store' }); };
     return Promise.all([
       getJ('https://api.open-meteo.com/v1/forecast?' + base + '&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation_probability&wind_speed_unit=kn'),
       getJ('https://marine-api.open-meteo.com/v1/marine?' + base + '&hourly=wave_height,wind_wave_height').catch(function () { return null; })

@@ -65,3 +65,24 @@ test('one Earth radius in the whole app: no other metres-per-degree constants', 
     assert.doesNotMatch(s, /\b(111320|110540|111195|111120|3440\.065)\b/, f);
   });
 });
+
+test('fetchJson: parses JSON, turns a hang into a clear error', async () => {
+  const w = load('core.js');
+  w.setTimeout = setTimeout; w.clearTimeout = clearTimeout; w.AbortController = AbortController;
+  w.fetch = async () => ({ status: 200, json: async () => ({ ok: 1 }) });
+  assert.equal((await w.Core.fetchJson('x')).ok, 1);
+  w.fetch = async () => ({ status: 502, json: async () => { throw new SyntaxError('bad'); } });
+  await assert.rejects(w.Core.fetchJson('x'), /Server error 502/);
+  w.fetch = (u, o) => new Promise((res, rej) => o.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); }));
+  await assert.rejects(w.Core.fetchJson('x', null, 20), /No answer from the server/);
+});
+
+test('db: the list of databases covers every database the app opens', () => {
+  const fs = require('fs'), path = require('path'), { ROOT } = require('./browser');
+  const names = [...load('core.js').Core.db.names].sort();
+  assert.deepEqual(names, ['raNor', 'raTracks', 'raVideo']);
+  fs.readdirSync(ROOT).filter(f => /\.js$/.test(f) && f !== 'core.js').forEach(f => {
+    const s = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.doesNotMatch(s, /indexedDB\.open\('/, f + ' opens IndexedDB itself; use Core.db');
+  });
+});

@@ -1,7 +1,7 @@
-/* The Race App — v0.10.24 */
+/* The Race App — v0.10.25 */
 (function () {
   'use strict';
-  var APP_VERSION = '0.10.24';
+  var APP_VERSION = '0.10.25';
   // skriveni developer mod: 7 tapova na broj verzije (prikazuje trošak AI obrade samo vlasniku)
   (function () {
     var n = 0, t0 = 0, el = document.getElementById('version'); if (!el) return;
@@ -1167,7 +1167,7 @@
      deleteDatabase alone would wait until the page closes. The service worker cache only holds app files
      (no personal data) and stays, so the app still opens without internet after the wipe.
      When accounts arrive, this is the one place that also asks the server to delete the account. */
-  var WIPE_DBS = ['raTracks', 'raNor', 'raVideo'];
+  var WIPE_DBS = Core.db.names;
   function clearDb(name) {
     return new Promise(function (res) {
       var r;
@@ -1225,7 +1225,7 @@
   /* ---------- provera nove verzije ---------- */
   function checkVersion() {
     if (location.protocol === 'file:') return;
-    fetch('version.json?t=' + now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    Core.fetchJson('version.json?t=' + now(), { cache: 'no-store' }, 10000).then(function (j) {
       if (j && j.version && j.version !== APP_VERSION) {
         var u = $('update'); u.classList.remove('hidden');
         u.onclick = function () { u.onclick = null; u.textContent = 'Updating…'; applyUpdate(j.version); };
@@ -1290,7 +1290,7 @@
         (WX.model !== 'best_match' ? '&models=' + WX.model : '');
       var mu = 'https://marine-api.open-meteo.com/v1/marine?' + base +
         '&hourly=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,wind_wave_direction,ocean_current_velocity,ocean_current_direction';
-      var getJ = function (u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }); };
+      var getJ = function (u) { return Core.fetchJson(u, { cache: 'no-store' }); };
       Promise.all([getJ(fu), getJ(mu).catch(function () { return null; })]).then(function (res) {
         var f = res[0], m = res[1];
         if (!f || f.error || !f.hourly) throw new Error((f && f.reason) || 'no data');
@@ -1432,7 +1432,7 @@
     var m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
     if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) { wxShowFound([{ name: (+m[1]).toFixed(4) + ', ' + (+m[2]).toFixed(4), sub: 'Coordinates', lat: +m[1], lon: +m[2] }]); return; }
     box.innerHTML = '<p class="small">Searching…</p>';
-    fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (j) {
+    Core.fetchJson('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=' + encodeURIComponent(q)).then(function (j) {
       wxShowFound(((j && j.results) || []).map(function (g) { return { name: g.name, sub: [g.admin1, g.country].filter(Boolean).join(', '), lat: g.latitude, lon: g.longitude }; }));
     }).catch(function () { box.innerHTML = '<p class="small">No connection. Try again.</p>'; });
   }

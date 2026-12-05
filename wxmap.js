@@ -45,7 +45,7 @@
       (M.model !== 'best_match' ? '&models=' + M.model : '');
     var cached = cacheGet(k);
     if (cached) { M.data = cached; M.onStatus('cached'); rebuild(); }
-    return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    return Core.fetchJson(url, { cache: 'no-store' }, 45000).then(function (j) {
       var arr = Array.isArray(j) ? j : [j];
       if (!arr.length || arr[0].error || !arr[0].hourly) throw new Error((arr[0] && arr[0].reason) || 'no data');
       var pick = function (h, n) { if (h[n]) return h[n]; for (var x in h) if (x.indexOf(n + '_') === 0) return h[x]; return []; };

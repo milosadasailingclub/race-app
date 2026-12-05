@@ -9,17 +9,8 @@
   var FREE_LIMIT = 3;
 
   /* ---- storage (IndexedDB) ---- */
-  var dbP;
-  function db() {
-    if (dbP) return dbP;
-    dbP = new Promise(function (res, rej) {
-      var r = indexedDB.open('raTracks', 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore('tracks', { keyPath: 'id' }); };
-      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
-    });
-    return dbP;
-  }
-  function tx(mode, fn) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction('tracks', mode), out = fn(t.objectStore('tracks')); t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { rej(t.error); }; }); }); }
+  var TDB = Core.db('raTracks');
+  function tx(mode, fn) { return TDB.tx(mode, fn); }
   function allTracks() { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).filter(function (x) { return !x.fleet; }).sort(function (x, y) { return y.start - x.start; }); }); }
   function getTrack(id) { return tx('readonly', function (s) { return s.get(id); }); }
   function putTrack(t) { return tx('readwrite', function (s) { s.put(t); }); }

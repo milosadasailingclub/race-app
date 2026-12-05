@@ -139,7 +139,7 @@
     var m = e.m; if (!m || m.start === null) return Promise.resolve();
     var day = new Date(m.start).toISOString().slice(0, 10), dayE = new Date(m.end).toISOString().slice(0, 10);
     var q = '?latitude=' + m.lat.toFixed(4) + '&longitude=' + m.lon.toFixed(4) + '&timezone=GMT&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m&start_date=' + day + '&end_date=' + dayE;
-    function get(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { if (!j || j.error || !j.hourly) throw new Error((j && j.reason) || 'no data'); return j.hourly; }); }
+    function get(u) { return Core.fetchJson(u, { cache: 'no-store' }).then(function (j) { if (!j || j.error || !j.hourly) throw new Error((j && j.reason) || 'no data'); return j.hourly; }); }
     return get('https://historical-forecast-api.open-meteo.com/v1/forecast' + q).catch(function () { return get('https://api.open-meteo.com/v1/forecast' + q); }).then(function (H) {
       var t0 = m.start - 1800000, t1 = m.end + 1800000, ws = [], gs = [], ds = [], ts = [];
       H.time.forEach(function (t, i) { var tt = Date.parse(t + ':00Z'); if (tt < t0 || tt > t1) return; if (H.wind_speed_10m[i] !== null) ws.push(H.wind_speed_10m[i]); if (H.wind_gusts_10m[i] !== null) gs.push(H.wind_gusts_10m[i]); if (H.wind_direction_10m[i] !== null) ds.push(H.wind_direction_10m[i]); if (H.temperature_2m[i] !== null) ts.push(H.temperature_2m[i]); });

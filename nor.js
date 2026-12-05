@@ -10,17 +10,8 @@
   function sset(k, v) { return Core.store.set(k, v); }
 
   /* ---- IndexedDB for PDFs ---- */
-  var dbP = null;
-  function db() {
-    if (dbP) return dbP;
-    dbP = new Promise(function (res, rej) {
-      var r = indexedDB.open('raNor', 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore('docs', { keyPath: 'id' }); };
-      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
-    });
-    return dbP;
-  }
-  function tx(mode, fn) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction('docs', mode), s = t.objectStore('docs'), out = fn(s); t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { rej(t.error); }; }); }); }
+  var NDB = Core.db('raNor');
+  function tx(mode, fn) { return NDB.tx(mode, fn); }
   function docsFor(evId) { return tx('readonly', function (s) { return s.getAll(); }).then(function (all) { return (all || []).filter(function (d) { return d.eventId === evId && d.kind !== 'diagram'; }).sort(function (a, b) { return a.added - b.added; }); }); }
 
   /* ---- events ---- */
@@ -106,7 +97,7 @@
     }).then(function (d) {
       return Promise.all(d.map(function (x) { return toB64(x.blob).then(function (b) { return { name: x.name, type: docType(x), data: b }; }); })).then(function (docs) {
         ev.docNames = d.map(function (x) { return x.name; }).join(', ');
-        return fetch(url + '/summarize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: ev.name, docs: docs }) });
+        return Core.fetchT(url + '/summarize', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: ev.name, docs: docs }) }, 150000);
       });
     }).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.summary) throw new Error(j.error || ('Server error ' + r.status)); lastUsage = j.usage || null; return j.summary; }); })
       .then(function (S) {
@@ -259,7 +250,7 @@
   var fcBusy = {}, fcMem = {}; // fcMem: prognoza u memoriji, i kad localStorage nema mesta
   function ymd(d) { return d.toISOString().slice(0, 10); }
   function geocode(q) {
-    return fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=' + encodeURIComponent(q)).then(function (r) { return r.json(); })
+    return Core.fetchJson('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=' + encodeURIComponent(q))
       .then(function (j) { var g = j && j.results && j.results[0]; if (!g) throw new Error('Place not found'); return { lat: g.latitude, lon: g.longitude, name: g.name + (g.country ? ', ' + g.country : '') }; });
   }
   function fcArrow(dir) { return '<span class="wx-arrow" style="transform:rotate(' + Math.round((dir + 180) % 360) + 'deg)">↑</span>'; }
@@ -296,7 +287,7 @@
     var today = ymd(new Date()), from = ev.dateFrom < today ? today : ev.dateFrom, lastD = ymd(new Date(Date.now() + 15 * 864e5)), to = (ev.dateTo || ev.dateFrom) > lastD ? lastD : (ev.dateTo || ev.dateFrom);
     var m = ev.fcModel || 'best_match';
     var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + ev.loc.lat.toFixed(4) + '&longitude=' + ev.loc.lon.toFixed(4) + '&timezone=auto&wind_speed_unit=kn&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,precipitation,temperature_2m&start_date=' + from + '&end_date=' + to + (m !== 'best_match' ? '&models=' + m : '');
-    fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    Core.fetchJson(u, { cache: 'no-store' }).then(function (j) {
       fcBusy[ev.id] = false;
       if (!j || j.error || !j.hourly) throw new Error((j && j.reason) || 'no data');
       // podrži i odgovore sa sufiksom modela (wind_speed_10m_icon_seamless)
@@ -345,7 +336,7 @@
     hereLoc().then(function (loc) {
       if (!loc) throw new Error('no location'); here.loc = loc;
       var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat.toFixed(4) + '&longitude=' + loc.lon.toFixed(4) + '&timezone=auto&wind_speed_unit=kn&forecast_days=2&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation_probability,precipitation,temperature_2m' + (m !== 'best_match' ? '&models=' + m : '');
-      return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); });
+      return Core.fetchJson(u, { cache: 'no-store' });
     }).then(function (j) {
       here.busy = false; if (!j || !j.hourly) throw new Error('no data');
       var H = j.hourly; ['wind_speed_10m', 'wind_gusts_10m', 'wind_direction_10m', 'precipitation_probability', 'precipitation', 'temperature_2m'].forEach(function (k) { if (!H[k]) { for (var kk in H) if (kk.indexOf(k + '_') === 0) H[k] = H[kk]; } if (!H[k]) H[k] = H.time.map(function () { return null; }); });
@@ -623,7 +614,7 @@
     e.unshift({ id: S.id, name: S.name, summary: S.summary, summaryAt: Date.now(), docNames: S.docNames, sample: true }); saveEvents(e);
     if (!sget('norCur', null)) sset('norCur', S.id);
     return Promise.all((S.docs || []).map(function (d) {
-      return fetch(d.url).then(function (r) { return r.blob(); }).then(function (b) {
+      return Core.fetchT(d.url, null, 30000).then(function (r) { return r.blob(); }).then(function (b) {
         return tx('readwrite', function (s) { s.put({ id: 'd' + uid(), eventId: S.id, name: d.name, size: b.size, added: Date.now(), blob: b }); });
       }).catch(function () {});
     }));

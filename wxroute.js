@@ -27,7 +27,7 @@
     for (var j = 0; j < GN; j++) for (var i = 0; i < GN; i++) { lats.push((g.lat0 + (g.lat1 - g.lat0) * j / (GN - 1)).toFixed(4)); lons.push((g.lon0 + (g.lon1 - g.lon0) * i / (GN - 1)).toFixed(4)); }
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lats.join(',') + '&longitude=' + lons.join(',') +
       '&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kn&timezone=GMT&forecast_hours=72' + (model && model !== 'best_match' ? '&models=' + model : '');
-    return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    return Core.fetchJson(url, { cache: 'no-store' }, 45000).then(function (j) {
       var arr = Array.isArray(j) ? j : [j];
       if (!arr.length || arr[0].error || !arr[0].hourly) throw new Error((arr[0] && arr[0].reason) || 'no forecast');
       var pick = function (h, n) { if (h[n]) return h[n]; for (var x in h) if (x.indexOf(n + '_') === 0) return h[x]; return []; };
